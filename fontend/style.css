@@ -3335,6 +3335,21 @@ body[data-theme="dark"] .form-group textarea::placeholder { color: #9b96a6; }
 
 .action-button:active { transform: translateY(1px); }
 
+.action-icon {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.action-button .done-indicator {
+    flex: 0 0 20px;
+}
+
 body[data-theme="dark"] .action-button:not(.delete-action):not(#done-action) {
     border-color: var(--border);
     background: var(--surface);
