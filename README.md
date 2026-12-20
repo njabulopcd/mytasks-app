@@ -35,20 +35,19 @@ MyTasks is a responsive to-do app built with HTML, CSS, and JavaScript. Supabase
 
 More detailed provider setup is in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
 
-## Deploy to GitHub Pages
+## Deploy to Vercel
 
-The workflow in `.github/workflows/deploy-pages.yml` publishes the `fontend` folder whenever changes are pushed to `main`.
+The repository is private, so Vercel is used to publish the app without making the source public. Vercel builds the static files and creates `supabase-config.js` from deployment environment variables. That browser config contains only the public Supabase URL and publishable key; never use a service-role key.
 
-1. Create a GitHub repository and push this project to its `main` branch.
-2. In the repository, open **Settings → Secrets and variables → Actions** and add these repository secrets:
+1. Import `njabulopcd/mytasks-app` in Vercel and keep the project on the Hobby team owned by the same GitHub account that owns the repository.
+2. Add these Production environment variables in Vercel **Project Settings → Environment Variables**:
    - `MYTASKS_SUPABASE_URL`: the Supabase project URL.
    - `MYTASKS_SUPABASE_PUBLISHABLE_KEY`: the Supabase publishable key.
-3. Open **Settings → Pages** and set **Build and deployment** to **GitHub Actions**.
-4. Push to `main`, then wait for the **Deploy MyTasks to GitHub Pages** workflow to finish.
-5. Copy the Pages URL from the workflow result. In Supabase **Authentication → URL Configuration**, set it as the Site URL and add it to the redirect URL allow list.
-6. Update the Google and GitHub OAuth application homepage URLs to the Pages URL. Keep each provider's authorization callback pointed at the Supabase Auth callback URL shown in the Supabase provider settings.
+3. Deploy the `main` branch. Later pushes to `main` deploy automatically.
+4. Copy the production URL from Vercel. In Supabase **Authentication → URL Configuration**, set it as the Site URL and add the exact production app URL to the redirect allow list.
+5. Set the Google and GitHub OAuth application homepage URLs to the production app URL. Keep the provider callback set to the Supabase Auth callback URL shown in Supabase's provider settings.
 
-GitHub Actions creates `fontend/supabase-config.js` from the repository secrets during deployment. The local config file stays ignored and out of the repository.
+Vercel stores environment variables outside the repository and encrypts them at rest. The build script writes the public Supabase settings only into the generated deployment output.
 
 ## Security
 
@@ -66,4 +65,4 @@ GitHub Actions creates `fontend/supabase-config.js` from the repository secrets 
 
 ## Known deployment notes
 
-This workspace does not include a public hosting configuration or a prepared judge account. Deploy the `fontend` directory to an HTTPS static host, then create a test account and seed it with a list plus both open and completed tasks. Account deletion is an administrator action in Supabase Authentication → Users; password reset is not yet exposed in the app.
+The source repository is private. The live app must be public on Vercel. A judge account with a sample list and a mix of open and completed tasks still needs to be prepared. Account deletion is an administrator action in Supabase Authentication → Users; password reset is not yet exposed in the app.
