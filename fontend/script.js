@@ -2651,7 +2651,9 @@ addSubmit('password-reset-form', async event => {
         const { error } = await supabaseClient.auth.updateUser({ password });
         if (error) throw error;
         getElement('password-reset-form')?.reset();
-        setText('password-reset-feedback', 'Password updated successfully.');
+        showScreen('tasks', { history: 'replace' });
+        showAuthMessage('Password updated', 'Your password is saved. Returning to your task home screen…');
+        window.setTimeout(closeAuthMessage, 1800);
     } catch (error) {
         setText('password-reset-feedback', `Could not update your password: ${error.message}`);
     } finally {
