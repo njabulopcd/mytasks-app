@@ -26,6 +26,7 @@ let editingListId = null;
 
 let currentFilter = 'all';
 let currentPeriod = 'week';
+let pendingSignupEmail = '';
 
 let selectedTaskId = null;
 let editingTaskId = null;
@@ -2680,6 +2681,73 @@ function updateAuthMode() {
 
 addClick('auth-switch', () => { authMode = authMode === 'signin' ? 'signup' : 'signin'; updateAuthMode(); });
 
+function openSignupVerification(email) {
+    pendingSignupEmail = email;
+    getElement('verification-form')?.reset();
+    setText('verification-email', email);
+    setText('verification-feedback', '');
+    const modal = getElement('signup-verification-modal');
+    if (modal) modal.hidden = false;
+    getElement('verification-code')?.focus();
+}
+
+function closeSignupVerification() {
+    const modal = getElement('signup-verification-modal');
+    if (modal) modal.hidden = true;
+    pendingSignupEmail = '';
+}
+
+addClick('verification-close', closeSignupVerification);
+
+addSubmit('verification-form', async event => {
+    event.preventDefault();
+    const token = getElement('verification-code')?.value.trim() || '';
+    if (!pendingSignupEmail || !supabaseClient || !/^\d{6}$/.test(token)) {
+        setText('verification-feedback', 'Enter the 6-digit code from your email.');
+        return;
+    }
+    const submit = getElement('verification-submit');
+    if (submit) submit.disabled = true;
+    setText('verification-feedback', 'Checking your code…');
+    try {
+        const { data, error } = await supabaseClient.auth.verifyOtp({
+            email: pendingSignupEmail,
+            token,
+            type: 'email'
+        });
+        if (error) throw error;
+        setText('verification-feedback', 'Email confirmed. Opening your tasks…');
+        if (data.user) await activateSession(data.user);
+        closeSignupVerification();
+    } catch (error) {
+        setText('verification-feedback', `That code could not be verified: ${error.message}`);
+    } finally {
+        if (submit) submit.disabled = false;
+    }
+});
+
+addClick('verification-resend', async () => {
+    if (!pendingSignupEmail || !supabaseClient) return;
+    const resend = getElement('verification-resend');
+    if (resend) resend.disabled = true;
+    setText('verification-feedback', 'Sending another code…');
+    try {
+        const { error } = await supabaseClient.auth.resend({ type: 'signup', email: pendingSignupEmail });
+        if (error) throw error;
+        setText('verification-feedback', 'A new code is on its way. Check your inbox and spam folder.');
+    } catch (error) {
+        setText('verification-feedback', `Could not resend the code: ${error.message}`);
+    } finally {
+        if (resend) resend.disabled = false;
+    }
+});
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !getElement('signup-verification-modal')?.hidden) {
+        closeSignupVerification();
+    }
+});
+
 addClick('toggle-auth-password', () => {
     const password = getElement('auth-password');
     const toggle = getElement('toggle-auth-password');
@@ -2714,14 +2782,31 @@ addSubmit('auth-form', async event => {
     }
     const email = getElement('auth-email')?.value.trim();
     const password = getElement('auth-password')?.value;
-    setText('auth-feedback', authMode === 'signin' ? 'Signing in…' : 'Creating your account…');
-    const result = authMode === 'signin'
-        ? await supabaseClient.auth.signInWithPassword({ email, password })
-        : await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` } });
-    if (result.error) {
-        setText('auth-feedback', result.error.message);
-    } else if (authMode === 'signup' && !result.data.session) {
-        setText('auth-feedback', 'Account created. Check your email to confirm it, then sign in.');
+    const signingUp = authMode === 'signup';
+    const submit = getElement('auth-submit');
+    if (submit) submit.disabled = true;
+    setText('auth-feedback', signingUp ? 'Creating your account…' : 'Signing in…');
+    try {
+        const result = signingUp
+            ? await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` } })
+            : await supabaseClient.auth.signInWithPassword({ email, password });
+        if (result.error) {
+            const needsVerification = !signingUp && (
+                result.error.code === 'email_not_confirmed' || /email not confirmed/i.test(result.error.message)
+            );
+            if (needsVerification) openSignupVerification(email);
+            setText('auth-feedback', needsVerification ? '' : result.error.message);
+        } else if (signingUp && !result.data.session) {
+            if (result.data.user?.identities?.length === 0) {
+                setText('auth-feedback', 'An account with that email may already exist. Sign in or reset its password.');
+            } else {
+                openSignupVerification(email);
+            }
+        }
+    } catch (error) {
+        setText('auth-feedback', `Could not ${signingUp ? 'create your account' : 'sign in'}: ${error.message}`);
+    } finally {
+        if (submit) submit.disabled = false;
     }
 });
 
