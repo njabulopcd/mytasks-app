@@ -2730,6 +2730,7 @@ addClick('forgot-password', async () => {
 
 function openSignupVerification(email) {
     pendingSignupEmail = email;
+    setText('auth-feedback', '');
     getElement('verification-form')?.reset();
     setText('verification-email', email);
     setText('verification-feedback', '');
