@@ -1491,6 +1491,14 @@ body[data-theme="dark"] .stats-hero-card { background: #332d52; }
     display: block;
 }
 
+.settings-feedback {
+    min-height: 20px;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: .82rem;
+    line-height: 1.5;
+}
+
 .settings-primary {
     width: 100%;
     max-width: 300px;

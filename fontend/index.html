@@ -504,7 +504,7 @@
         </div>
 
         <p class="share-privacy-note">
-            Your tasks stay on this device. Sharing sends a snapshot
+            Your tasks stay in your account. Sharing sends a snapshot
             of your task list; it does not create a live shared workspace.
         </p>
 
@@ -618,7 +618,7 @@
 
             <div class="info-panel">
                 <h3>Personal information</h3>
-                <p>Your profile information is stored in this browser on this device.</p>
+                <p>Your name is saved to your MyTasks account. Your email is managed by your sign-in provider.</p>
             </div>
 
             <button class="settings-primary" data-open="edit-profile">
@@ -630,7 +630,7 @@
                     <span class="settings-icon">▣</span>
                     <span class="settings-row-text">
                         <strong>Password</strong>
-                        <small>Password management is not connected in this local demo</small>
+                        <small>Send a secure password reset link to your email</small>
                     </span>
                     <span class="settings-chevron">›</span>
                 </button>
@@ -639,6 +639,30 @@
             <button class="settings-secondary logout-button" id="sign-out">
                 Sign Out
             </button>
+            <p class="settings-feedback" id="account-feedback" role="status" aria-live="polite"></p>
+        </div>
+    </section>
+
+    <!-- PASSWORD RESET -->
+    <section id="reset-password-screen" class="screen settings-screen">
+        <button class="back-button settings-back" data-back="account" aria-label="Back to account">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <div class="settings-content">
+            <h1 class="settings-page-title">Choose a new password</h1>
+            <p class="settings-page-description">Use at least 8 characters for your new password.</p>
+            <form id="password-reset-form" class="profile-form">
+                <div class="form-group">
+                    <label for="new-password">New password</label>
+                    <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+                </div>
+                <div class="form-group">
+                    <label for="confirm-new-password">Confirm new password</label>
+                    <input id="confirm-new-password" type="password" autocomplete="new-password" minlength="8" required>
+                </div>
+                <button type="submit" class="settings-primary">Save new password</button>
+            </form>
+            <p class="settings-feedback" id="password-reset-feedback" role="status" aria-live="polite"></p>
         </div>
     </section>
 
@@ -665,8 +689,8 @@
 
                 <div class="form-group">
                     <label for="profile-email-input">Email address</label>
-                    <input id="profile-email-input" type="email"
-                           maxlength="120" placeholder="name@example.com">
+                    <input id="profile-email-input" type="email" maxlength="120" readonly aria-describedby="profile-email-help">
+                    <small id="profile-email-help">Change your email through your sign-in provider.</small>
                 </div>
 
                 <button type="submit" class="settings-primary">
@@ -728,9 +752,7 @@
 
             <div class="info-panel">
                 <p>
-                    These preferences are saved locally. Actual push notifications
-                    require browser permission and notification scheduling,
-                    which are not connected in this prototype.
+                    These switches save your reminder preferences on this device. Browser push notifications are not available yet.
                 </p>
             </div>
 
@@ -778,18 +800,16 @@
             </p>
 
             <div class="info-panel">
-                <h3>Local data storage</h3>
+                <h3>Cloud data storage</h3>
                 <p>
-                    Your tasks, profile and preferences are saved in your browser's
-                    local storage. They are not synced to an online account or server.
+                    Your lists and tasks are stored in your MyTasks account and are available when you sign in on another device.
                 </p>
             </div>
 
             <div class="info-panel">
                 <h3>Account security</h3>
                 <p>
-                    This prototype does not have real user authentication,
-                    encrypted account credentials or cloud backup.
+                    Supabase manages sign-in and protects list and task data so each account can access only its own records.
                 </p>
             </div>
 
@@ -799,7 +819,7 @@
                 <span class="settings-icon">⌫</span>
                 <span class="settings-row-text">
                     <strong>Clear task history</strong>
-                    <small>Permanently delete all saved tasks from this browser.</small>
+                    <small>Permanently delete all tasks in your account. Lists will remain.</small>
                 </span>
                 <span class="settings-chevron">›</span>
             </button>
@@ -808,8 +828,8 @@
                     id="delete-account" style="margin-top:10px">
                 <span class="settings-icon">!</span>
                 <span class="settings-row-text">
-                    <strong>Reset MyTasks data</strong>
-                    <small>Delete tasks, profile and preferences from this browser.</small>
+                    <strong>Delete all lists and tasks</strong>
+                    <small>Permanently delete all of your cloud lists and tasks. Your sign-in account remains.</small>
                 </span>
                 <span class="settings-chevron">›</span>
             </button>
@@ -849,15 +869,14 @@
             <details class="faq-item">
                 <summary>Where are my tasks saved?</summary>
                 <p>
-                    Tasks are saved in your browser's local storage on this device.
-                    Clearing browser data may remove them.
+                    Your lists and tasks are saved to your account in the cloud.
                 </p>
             </details>
 
             <details class="faq-item">
                 <summary>Can I use MyTasks on another device?</summary>
                 <p>
-                    Not yet. This prototype does not have cloud sync or user accounts.
+                    Yes. Sign in to the same account on another device to see your lists and tasks.
                 </p>
             </details>
 

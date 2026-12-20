@@ -243,7 +243,15 @@ function initializeCloudAuth() {
         return;
     }
     supabaseClient = window.supabase.createClient(config.url, config.publishableKey);
-    supabaseClient.auth.onAuthStateChange((_event, session) => {
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+            setTimeout(() => {
+                void activateSession(session?.user || null).then(() => {
+                    showScreen('reset-password', { history: 'replace' });
+                });
+            }, 0);
+            return;
+        }
         if ((session?.user?.id || null) !== (currentUser?.id || null)) {
             setTimeout(() => void activateSession(session?.user || null), 0);
         }
@@ -2088,11 +2096,11 @@ function populateProfileForm() {
 
 
     if (nameInput) {
-        nameInput.value = profile.name || '';
+        nameInput.value = currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || profile.name || '';
     }
 
     if (emailInput) {
-        emailInput.value = profile.email || '';
+        emailInput.value = currentUser?.email || profile.email || '';
     }
 
 }
@@ -2100,7 +2108,7 @@ function populateProfileForm() {
 
 /* Save profile */
 
-addSubmit('profile-form', event => {
+addSubmit('profile-form', async event => {
 
     event.preventDefault();
 
@@ -2115,11 +2123,6 @@ addSubmit('profile-form', event => {
         : '';
 
 
-    const email = emailInput
-        ? emailInput.value.trim()
-        : '';
-
-
     if (!name) {
 
         if (nameInput) {
@@ -2131,18 +2134,21 @@ addSubmit('profile-form', event => {
     }
 
 
-    localStorage.setItem(
-        'myTasksProfile',
-        JSON.stringify({
-            name,
-            email
-        })
-    );
-
-
-    renderProfile();
-
-    showScreen('account');
+    if (!supabaseClient || !currentUser) return;
+    const submit = getElement('profile-form')?.querySelector('[type="submit"]');
+    if (submit) submit.disabled = true;
+    try {
+        const { data, error } = await supabaseClient.auth.updateUser({ data: { full_name: name } });
+        if (error) throw error;
+        currentUser = data.user || currentUser;
+        localStorage.setItem('myTasksProfile', JSON.stringify({ name }));
+        renderProfile();
+        showScreen('account');
+    } catch (error) {
+        alert(`Could not save your profile: ${error.message}`);
+    } finally {
+        if (submit) submit.disabled = false;
+    }
 
 });
 
@@ -2482,21 +2488,80 @@ addClick('clear-history', async () => {
 });
 
 
-/* Delete account */
+/* Clear cloud data */
 
-addClick('delete-account', () => {
-    alert('Account deletion must be completed by an administrator in the Supabase dashboard under Authentication > Users.');
+addClick('delete-account', async () => {
+    if (!currentUser || !supabaseClient) return;
+    if (!confirm('Delete every list and task in your account? This cannot be undone. Your sign-in account will remain active.')) return;
+    const button = getElement('delete-account');
+    if (button) button.disabled = true;
+    try {
+        const { error: taskError } = await supabaseClient.from('tasks').delete().eq('user_id', currentUser.id);
+        if (taskError) throw taskError;
+        const { error: listError } = await supabaseClient.from('lists').delete().eq('user_id', currentUser.id);
+        if (listError) throw listError;
+        tasks = [];
+        taskLists = [];
+        cloudTaskIds.clear();
+        cloudListIds.clear();
+        currentListId = 'all';
+        selectedTaskId = null;
+        renderLists();
+        renderTasks();
+        renderStatistics();
+        renderShareSummary();
+        showScreen('tasks');
+    } catch (error) {
+        alert(`Could not delete your lists and tasks: ${error.message}`);
+    } finally {
+        if (button) button.disabled = false;
+    }
 });
 
 
-/* Change password */
+/* Send password reset email */
 
-addClick('change-password', () => {
+addClick('change-password', async () => {
+    const feedback = getElement('account-feedback');
+    if (!currentUser?.email || !supabaseClient) {
+        if (feedback) feedback.textContent = 'A sign-in email is not available for this account.';
+        return;
+    }
+    if (feedback) feedback.textContent = 'Sending a password reset link…';
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(currentUser.email, {
+        redirectTo: `${window.location.origin}${window.location.pathname}`
+    });
+    if (feedback) feedback.textContent = error
+        ? `Could not send the reset link: ${error.message}`
+        : `Password reset link sent to ${currentUser.email}.`;
+});
 
-    alert(
-        'Password management is not connected in this local prototype.'
-    );
-
+addSubmit('password-reset-form', async event => {
+    event.preventDefault();
+    const password = getElement('new-password')?.value || '';
+    const confirmation = getElement('confirm-new-password')?.value || '';
+    if (password.length < 8) {
+        setText('password-reset-feedback', 'Use at least 8 characters.');
+        return;
+    }
+    if (password !== confirmation) {
+        setText('password-reset-feedback', 'The passwords do not match.');
+        getElement('confirm-new-password')?.focus();
+        return;
+    }
+    const submit = getElement('password-reset-form')?.querySelector('[type="submit"]');
+    if (submit) submit.disabled = true;
+    setText('password-reset-feedback', 'Saving your password…');
+    try {
+        const { error } = await supabaseClient.auth.updateUser({ password });
+        if (error) throw error;
+        getElement('password-reset-form')?.reset();
+        setText('password-reset-feedback', 'Password updated successfully.');
+    } catch (error) {
+        setText('password-reset-feedback', `Could not update your password: ${error.message}`);
+    } finally {
+        if (submit) submit.disabled = false;
+    }
 });
 
 

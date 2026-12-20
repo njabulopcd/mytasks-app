@@ -68,4 +68,4 @@ Vercel stores environment variables outside the repository and encrypts them at 
 
 ## Known deployment notes
 
-The source repository is private. The live app must be public on Vercel. A judge account with a sample list and a mix of open and completed tasks still needs to be prepared. Account deletion is an administrator action in Supabase Authentication → Users; password reset is not yet exposed in the app.
+The source repository is private. The live app is public on Vercel. A judge account with a sample list and a mix of open and completed tasks still needs to be prepared. Account deletion remains an administrator action in Supabase Authentication → Users. Password reset is available from the Account screen; push notifications and email address changes are not handled in-app.
