@@ -613,38 +613,8 @@ body:not([data-theme="dark"]) .stats-hero-footer { border-color: rgba(76, 58, 10
 
 body[data-theme="dark"] .stats-hero-card { background: #332d52; }
 
-.app-loading { display: none; }
-
 .auth-pending > .app,
 .auth-pending > .bottom-nav { visibility: hidden; }
-
-.auth-pending > .app-loading {
-    position: fixed;
-    inset: 0;
-    z-index: 999;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    background: var(--background);
-    color: var(--muted);
-    font-size: .9rem;
-}
-
-.app-loading-mark {
-    width: 46px;
-    height: 46px;
-    display: grid;
-    place-items: center;
-    border-radius: 15px;
-    background: var(--primary);
-    color: #fff;
-    font-size: 1.45rem;
-    font-weight: 800;
-}
-
-body[data-theme="dark"] .auth-pending > .app-loading { background: #15151b; }
 
 .stats-hero-card::before,
 .stats-hero-card::after {
