@@ -1,0 +1,2570 @@
+/* =========================================
+   MYTASKS — APPLICATION SCRIPT
+   Updated and error-protected version
+========================================= */
+
+
+/* =========================================
+   GLOBAL ELEMENTS AND VARIABLES
+========================================= */
+
+const screens = [...document.querySelectorAll('.screen')];
+
+const taskList = document.getElementById('task-list');
+const taskForm = document.getElementById('task-form');
+const todayDate = document.getElementById('today-date');
+
+let tasks = [];
+let taskLists = [];
+let supabaseClient = null;
+let currentUser = null;
+let cloudTaskIds = new Set();
+let cloudListIds = new Set();
+let currentListId = 'all';
+let authMode = 'signin';
+let editingListId = null;
+
+let currentFilter = 'all';
+let currentPeriod = 'week';
+
+let selectedTaskId = null;
+let editingTaskId = null;
+
+
+/* =========================================
+   SAFE ELEMENT HELPERS
+========================================= */
+
+function getElement(id) {
+    return document.getElementById(id);
+}
+
+function setText(id, value) {
+    const element = getElement(id);
+
+    if (element) {
+        element.textContent = value;
+    }
+}
+
+function setWidth(id, value) {
+    const element = getElement(id);
+
+    if (element) {
+        element.style.width = value;
+    }
+}
+
+function setDisplay(id, value) {
+    const element = getElement(id);
+
+    if (element) {
+        element.style.display = value;
+    }
+}
+
+function addClick(id, callback) {
+    const element = getElement(id);
+
+    if (element) {
+        element.addEventListener('click', callback);
+    }
+}
+
+function addSubmit(id, callback) {
+    const element = getElement(id);
+
+    if (element) {
+        element.addEventListener('submit', callback);
+    }
+}
+
+
+/* =========================================
+   STORAGE
+========================================= */
+
+async function saveTasks() {
+    if (!supabaseClient || !currentUser) throw new Error('Sign in is required to save tasks.');
+    const rows = tasks.map(task => ({
+        id: task.id, list_id: task.listId, title: task.title, due_date: task.dueDate || null,
+        note: task.note || '', priority: task.priority || 'Medium', status: task.status || 'todo',
+        created_at: task.createdAt || new Date().toISOString()
+    }));
+    if (rows.length) {
+        const { error } = await supabaseClient.from('tasks').upsert(rows, { onConflict: 'id' });
+        if (error) throw error;
+    }
+    const removed = [...cloudTaskIds].filter(id => !tasks.some(task => task.id === id));
+    if (removed.length) {
+        const { error } = await supabaseClient.from('tasks').delete().in('id', removed);
+        if (error) throw error;
+    }
+    cloudTaskIds = new Set(tasks.map(task => task.id));
+}
+
+async function saveLists() {
+    if (!supabaseClient || !currentUser) throw new Error('Sign in is required to save lists.');
+    const rows = taskLists.map(list => ({ id: list.id, name: list.name, created_at: list.createdAt || new Date().toISOString() }));
+    if (rows.length) {
+        const { error } = await supabaseClient.from('lists').upsert(rows, { onConflict: 'id' });
+        if (error) throw error;
+    }
+    const removed = [...cloudListIds].filter(id => !taskLists.some(list => list.id === id));
+    if (removed.length) {
+        const { error } = await supabaseClient.from('lists').delete().in('id', removed);
+        if (error) throw error;
+    }
+    cloudListIds = new Set(taskLists.map(list => list.id));
+}
+
+function newId() {
+    return crypto.randomUUID();
+}
+
+function readLegacyData() {
+    try {
+        const oldLists = JSON.parse(localStorage.getItem('myTasksLists') || '[]');
+        const oldTasks = JSON.parse(localStorage.getItem('myTasks') || '[]');
+        return {
+            lists: Array.isArray(oldLists) ? oldLists : [],
+            tasks: Array.isArray(oldTasks) ? oldTasks : []
+        };
+    } catch { return { lists: [], tasks: [] }; }
+}
+
+async function loadAccountData() {
+    if (!supabaseClient || !currentUser) return;
+    const [listResult, taskResult] = await Promise.all([
+        supabaseClient.from('lists').select('id,name,created_at').order('created_at'),
+        supabaseClient.from('tasks').select('id,list_id,title,due_date,note,priority,status,created_at').order('created_at', { ascending: false })
+    ]);
+    if (listResult.error) throw listResult.error;
+    if (taskResult.error) throw taskResult.error;
+
+    const remoteLists = listResult.data || [];
+    const remoteTasks = taskResult.data || [];
+    if (!remoteLists.length && !remoteTasks.length) {
+        const legacy = readLegacyData();
+        const listIdMap = new Map();
+        taskLists = (legacy.lists.length ? legacy.lists : [{ id: 'inbox', name: 'Inbox' }]).map(list => {
+            const id = newId();
+            listIdMap.set(String(list.id), id);
+            return { id, name: String(list.name || 'Untitled list').trim().slice(0, 32) || 'Untitled list', createdAt: new Date().toISOString() };
+        });
+        const inbox = taskLists[0];
+        tasks = legacy.tasks.map(task => ({
+            id: newId(), listId: listIdMap.get(String(task.listId)) || inbox.id,
+            title: String(task.title || 'Untitled task').slice(0, 80), dueDate: task.dueDate || '',
+            note: String(task.note || '').slice(0, 500), priority: ['Low','Medium','High'].includes(task.priority) ? task.priority : 'Medium',
+            status: ['todo','progress','done'].includes(task.status) ? task.status : 'todo',
+            createdAt: task.createdAt || new Date().toISOString()
+        }));
+        await saveLists();
+        if (tasks.length) await saveTasks();
+    } else {
+        taskLists = remoteLists.map(row => ({ id: row.id, name: row.name, createdAt: row.created_at }));
+        tasks = remoteTasks.map(row => ({
+            id: row.id, listId: row.list_id, title: row.title, dueDate: row.due_date || '',
+            note: row.note || '', priority: row.priority, status: row.status, createdAt: row.created_at
+        }));
+        cloudListIds = new Set(taskLists.map(list => list.id));
+        cloudTaskIds = new Set(tasks.map(task => task.id));
+        if (!taskLists.length) {
+            taskLists = [{ id: newId(), name: 'Inbox', createdAt: new Date().toISOString() }];
+            await saveLists();
+        }
+    }
+    if (!taskLists.length) taskLists = [{ id: newId(), name: 'Inbox', createdAt: new Date().toISOString() }];
+    currentListId = 'all';
+    renderLists(); renderTasks(); renderStatistics(); renderShareSummary(); renderProfile();
+}
+
+function renderSignedInUser(user) {
+    const email = user?.email || 'Signed in';
+    const name = user?.user_metadata?.full_name || user?.user_metadata?.name || email;
+    document.querySelectorAll('[data-profile-name]').forEach(element => element.textContent = name);
+    document.querySelectorAll('[data-profile-email]').forEach(element => element.textContent = email);
+    document.querySelectorAll('[data-profile-initials]').forEach(element => element.textContent = (name.trim()[0] || 'U').toUpperCase());
+    const profileEntryAvatar = getElement('profile-entry')?.querySelector('.profile-entry-avatar');
+    if (profileEntryAvatar) profileEntryAvatar.textContent = (name.trim()[0] || 'U').toUpperCase();
+}
+
+async function activateSession(user) {
+    if (user?.id && currentUser?.id === user.id) return;
+    currentUser = user || null;
+    const profileEntryAvatar = getElement('profile-entry')?.querySelector('.profile-entry-avatar');
+    if (profileEntryAvatar) profileEntryAvatar.textContent = user
+        ? ((user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'U').trim()[0] || 'U').toUpperCase()
+        : 'U';
+    if (!currentUser) {
+        tasks = []; taskLists = []; cloudTaskIds.clear(); cloudListIds.clear();
+        renderTasks(); renderLists(); renderStatistics(); renderShareSummary();
+        showScreen('auth', { history: 'replace' });
+        document.body.classList.remove('auth-pending');
+        return;
+    }
+    try {
+        await loadAccountData();
+        renderSignedInUser(currentUser);
+        showScreen('tasks', { history: 'replace' });
+        document.body.classList.remove('auth-pending');
+    } catch (error) {
+        console.error('Could not load your account data:', error);
+        setText('auth-feedback', `Could not load your account data: ${error.message}`);
+        showScreen('auth', { history: 'replace' });
+        document.body.classList.remove('auth-pending');
+    }
+}
+
+addClick('profile-entry', () => showScreen(currentUser ? 'account' : 'auth'));
+
+function initializeCloudAuth() {
+    const config = window.MYTASKS_SUPABASE_CONFIG;
+    if (!window.supabase?.createClient || !config?.url || !config?.publishableKey || config.publishableKey.includes('REPLACE_ME')) {
+        showScreen('auth', { history: 'replace' });
+        document.body.classList.remove('auth-pending');
+        setText('auth-feedback', 'Connect a Supabase project by copying supabase-config.example.js to supabase-config.js and adding the project URL and publishable key.');
+        return;
+    }
+    supabaseClient = window.supabase.createClient(config.url, config.publishableKey);
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+        if ((session?.user?.id || null) !== (currentUser?.id || null)) {
+            setTimeout(() => void activateSession(session?.user || null), 0);
+        }
+    });
+    supabaseClient.auth.getSession().then(({ data, error }) => {
+        if (error) throw error;
+        return activateSession(data.session?.user || null);
+    }).catch(error => {
+        console.error('Could not initialize sign in:', error);
+        setText('auth-feedback', `Could not connect to sign in: ${error.message}`);
+        showScreen('auth', { history: 'replace' });
+        document.body.classList.remove('auth-pending');
+    });
+}
+
+function renderLists() {
+    const nav = getElement('task-lists');
+    const select = getElement('task-list-select');
+    const currentName = getElement('current-list-name');
+    const menuToggle = getElement('list-menu-toggle');
+    const desktopMenu = window.matchMedia('(min-width: 900px)').matches;
+    if (menuToggle) menuToggle.hidden = desktopMenu;
+    if (nav) nav.hidden = desktopMenu ? false : true;
+    const activeList = taskLists.find(list => list.id === currentListId);
+    const title = currentListId === 'all' ? 'All tasks' : (activeList?.name || 'All tasks');
+    if (currentName) currentName.textContent = title;
+    setText('tasks-heading', title);
+    if (nav) {
+        nav.innerHTML = '';
+        [['all', 'All tasks'], ...taskLists.map(list => [list.id, list.name])].forEach(([id, name]) => {
+            const row = document.createElement('div');
+            row.className = 'task-list-row';
+            const selectButton = document.createElement('button');
+            selectButton.type = 'button';
+            selectButton.className = `task-list-option ${currentListId === id ? 'active' : ''}`;
+            selectButton.setAttribute('aria-current', currentListId === id ? 'true' : 'false');
+            const label = document.createElement('span');
+            label.className = 'task-list-option-name';
+            label.textContent = name;
+            const openCount = tasks.filter(task => (id === 'all' || task.listId === id) && task.status !== 'done').length;
+            const count = document.createElement('span');
+            count.className = 'open-count';
+            count.textContent = String(openCount);
+            count.setAttribute('aria-label', `${openCount} incomplete ${openCount === 1 ? 'task' : 'tasks'}`);
+            selectButton.append(label, count);
+            selectButton.addEventListener('click', () => {
+                currentListId = id;
+                if (!window.matchMedia('(min-width: 900px)').matches) {
+                    closeListMenu();
+                }
+                renderLists(); renderTasks();
+            });
+            row.appendChild(selectButton);
+            if (id !== 'all') {
+                const actions = document.createElement('div');
+                actions.className = 'task-list-actions';
+                const rename = document.createElement('button');
+                rename.type = 'button'; rename.className = 'list-action';
+                rename.textContent = 'Rename'; rename.setAttribute('aria-label', `Rename ${name}`);
+                rename.addEventListener('click', () => openEditListScreen(id));
+                const remove = document.createElement('button');
+                remove.type = 'button'; remove.className = 'list-action delete-list-action';
+                remove.textContent = 'Delete'; remove.setAttribute('aria-label', `Delete ${name}`);
+                remove.addEventListener('click', () => void deleteList(id));
+                actions.append(rename, remove);
+                row.appendChild(actions);
+            }
+            nav.appendChild(row);
+        });
+        const createButton = document.createElement('button');
+        createButton.type = 'button';
+        createButton.className = 'task-list-option create-list-menu-action';
+        createButton.textContent = '+ New list';
+        createButton.addEventListener('click', openCreateListScreen);
+        nav.appendChild(createButton);
+    }
+    if (select) {
+        const previous = select.value;
+        select.innerHTML = '';
+        taskLists.forEach(list => { const option = document.createElement('option'); option.value = list.id; option.textContent = list.name; select.appendChild(option); });
+        if (taskLists.length) {
+            select.value = taskLists.some(list => list.id === previous) ? previous : (currentListId === 'all' ? taskLists[0].id : currentListId);
+        } else {
+            select.value = '';
+        }
+    }
+}
+
+window.addEventListener('resize', () => renderLists());
+
+addClick('list-menu-toggle', () => {
+    const menu = getElement('task-lists');
+    if (!menu) return;
+    const open = menu.hidden;
+    menu.hidden = !open;
+    menu.classList.toggle('open', open);
+    getElement('list-menu-toggle').setAttribute('aria-expanded', String(open));
+});
+
+function closeListMenu() {
+    const menu = getElement('task-lists');
+    if (menu) {
+        menu.hidden = true;
+        menu.classList.remove('open');
+    }
+    getElement('list-menu-toggle')?.setAttribute('aria-expanded', 'false');
+}
+
+document.addEventListener('click', event => {
+    if (window.matchMedia('(min-width: 900px)').matches) return;
+    const wrap = document.querySelector('.list-menu-wrap');
+    if (wrap && !wrap.contains(event.target)) {
+        closeListMenu();
+    }
+});
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+        closeListMenu();
+    }
+});
+
+function openCreateListScreen() {
+    editingListId = null;
+    getElement('list-form')?.reset();
+    const menu = getElement('task-lists');
+    if (menu && !window.matchMedia('(min-width: 900px)').matches) closeListMenu();
+    setText('list-form-heading', 'Create a new list');
+    setText('list-form-submit', 'Create list');
+    showScreen('create-list');
+    getElement('list-name')?.focus();
+}
+
+function openEditListScreen(id) {
+    const list = taskLists.find(item => item.id === id);
+    if (!list) return;
+    editingListId = id;
+    getElement('list-name').value = list.name;
+    setText('list-form-heading', 'Rename list');
+    setText('list-form-submit', 'Save changes');
+    const menu = getElement('task-lists');
+    if (menu && !window.matchMedia('(min-width: 900px)').matches) closeListMenu();
+    showScreen('create-list');
+    getElement('list-name')?.focus();
+}
+
+async function deleteList(id) {
+    const list = taskLists.find(item => item.id === id);
+    if (!list || !confirm(`Delete “${list.name}” and all its tasks? This cannot be undone.`)) return;
+    try {
+        const { error } = await supabaseClient.from('lists').delete().eq('id', id).select('id').single();
+        if (error) throw error;
+        taskLists = taskLists.filter(item => item.id !== id);
+        tasks = tasks.filter(task => task.listId !== id);
+        cloudListIds.delete(id);
+        cloudTaskIds = new Set(tasks.map(task => task.id));
+        if (currentListId === id) currentListId = 'all';
+        renderLists(); renderTasks(); renderStatistics(); renderShareSummary();
+    } catch (error) {
+        alert(`Could not delete this list: ${error.message}`);
+    }
+}
+
+addSubmit('list-form', async event => {
+    event.preventDefault();
+    const input = getElement('list-name');
+    const name = input?.value.trim();
+    if (!name) { input?.focus(); return; }
+    if (taskLists.some(list => list.id !== editingListId && list.name.toLowerCase() === name.toLowerCase())) {
+        alert('A list with that name already exists.');
+        input.focus();
+        return;
+    }
+    if (editingListId) {
+        const id = editingListId;
+        try {
+            const { data, error } = await supabaseClient.from('lists').update({ name }).eq('id', id).select('id,name,created_at').single();
+            if (error) throw error;
+            taskLists = taskLists.map(list => list.id === id ? { ...list, name: data.name } : list);
+            renderLists(); renderTasks();
+            editingListId = null;
+            showScreen('tasks');
+        } catch (error) {
+            alert(`Could not rename this list: ${error.message}`);
+        }
+        return;
+    }
+    const id = newId();
+    const previousListId = currentListId;
+    taskLists.push({ id, name, createdAt: new Date().toISOString() });
+    currentListId = id;
+    try {
+        await saveLists();
+        renderLists(); renderTasks();
+        showScreen('tasks');
+    } catch (error) {
+        taskLists = taskLists.filter(list => list.id !== id);
+        currentListId = previousListId;
+        renderLists();
+        alert(`Could not save this list: ${error.message}`);
+    }
+});
+
+addClick('list-back', () => showScreen('tasks'));
+addClick('list-cancel', () => showScreen('tasks'));
+
+
+/* =========================================
+   DATE HELPERS
+========================================= */
+
+function formatDate(dateString, options = {}) {
+    if (!dateString) {
+        return 'No due date';
+    }
+
+    const date = new Date(`${dateString}T00:00:00`);
+
+    if (Number.isNaN(date.getTime())) {
+        return 'No due date';
+    }
+
+    return date.toLocaleDateString('en-US', {
+        month: options.month || 'short',
+        day: 'numeric',
+        year: options.year || 'numeric'
+    });
+}
+
+
+function setTodayDate() {
+    if (!todayDate) return;
+
+    todayDate.textContent = new Date().toLocaleDateString(
+        'en-US',
+        {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric'
+        }
+    );
+}
+
+
+/* =========================================
+   SCREEN NAVIGATION
+========================================= */
+
+function getValidScreen(name) {
+    return getElement(`${name}-screen`);
+}
+
+
+function showScreen(name, options = {}) {
+
+    if (name !== 'auth' && !currentUser) name = 'auth';
+
+    const validScreen = getValidScreen(name);
+
+    if (!validScreen) {
+        console.warn(`Screen "${name}" does not exist.`);
+        return;
+    }
+
+    const historyMode = options.history || 'push';
+
+    screens.forEach(screen => {
+        screen.classList.toggle(
+            'active',
+            screen.id === `${name}-screen`
+        );
+    });
+
+
+    /* Bottom navigation */
+
+    const mainScreens = [
+        'tasks',
+        'stats',
+        'share',
+        'more'
+    ];
+
+    const bottomNav = document.querySelector('.bottom-nav');
+
+    const addButton = getElement('open-add-task');
+    const listMenu = document.querySelector('.list-menu-wrap');
+
+    if (bottomNav) {
+        bottomNav.style.display = mainScreens.includes(name)
+            ? 'flex'
+            : 'none';
+    }
+
+    if (addButton) {
+        addButton.style.display = name === 'tasks'
+            ? 'block'
+            : 'none';
+    }
+
+    if (listMenu) listMenu.style.display = mainScreens.includes(name) ? 'block' : 'none';
+
+
+    /* Navigation selection */
+
+    const parentNav = [
+        'account',
+        'edit-profile',
+        'appearance',
+        'notifications',
+        'privacy',
+        'help',
+        'about'
+    ].includes(name)
+        ? 'more'
+
+        : [
+        'add-task',
+            'details',
+            'create-list'
+        ].includes(name)
+            ? 'tasks'
+
+            : name;
+
+
+    document.querySelectorAll('.nav-item').forEach(button => {
+
+        const selected = button.dataset.nav === parentNav;
+
+        button.classList.toggle('selected', selected);
+
+        if (selected) {
+            button.setAttribute('aria-current', 'page');
+        } else {
+            button.removeAttribute('aria-current');
+        }
+
+    });
+
+
+    /* Refresh screen content */
+
+    if (name === 'stats') {
+        renderStatistics();
+    }
+
+    if (name === 'share') {
+        renderShareSummary();
+    }
+
+    if (name === 'account' || name === 'more') {
+        renderProfile();
+    }
+
+
+    /* Browser history */
+
+    if (historyMode !== 'none') {
+
+        const state = {
+            screen: name,
+            taskId: selectedTaskId
+        };
+
+        try {
+
+            if (historyMode === 'replace') {
+
+                history.replaceState(
+                    state,
+                    '',
+                    `#${name}`
+                );
+
+            } else {
+
+                history.pushState(
+                    state,
+                    '',
+                    `#${name}`
+                );
+
+            }
+
+        } catch (error) {
+            console.warn('Browser history unavailable:', error);
+        }
+    }
+
+
+    /* Scroll to top */
+
+    window.scrollTo({
+        top: 0,
+        behavior: 'instant'
+    });
+
+}
+
+
+/* Browser back and forward */
+
+window.addEventListener('popstate', event => {
+
+    let name = event.state?.screen ||
+        location.hash.replace('#', '') ||
+        'tasks';
+
+    if (!getValidScreen(name)) {
+        name = 'tasks';
+    }
+
+    selectedTaskId = event.state?.taskId ?? null;
+
+    if (name === 'details' && selectedTaskId !== null) {
+        renderTaskDetails(selectedTaskId);
+    }
+
+    showScreen(name, {
+        history: 'none'
+    });
+
+});
+
+
+/* =========================================
+   TASK DISPLAY
+========================================= */
+
+function renderTasks() {
+
+    if (!taskList) return;
+
+    taskList.innerHTML = '';
+
+    const visibleTasks = tasks.filter(task => {
+
+        return (currentListId === 'all' || task.listId === currentListId) &&
+            (currentFilter === 'all' || task.status === currentFilter);
+
+    });
+
+
+    if (!visibleTasks.length) {
+
+        const empty = document.createElement('p');
+
+        empty.className = 'empty-state';
+
+        empty.textContent = currentFilter === 'all'
+            ? 'No tasks yet. Add your first task to get started.'
+            : 'No tasks in this category yet.';
+
+        taskList.appendChild(empty);
+
+        return;
+    }
+
+
+    visibleTasks.forEach(task => {
+
+        const card = document.createElement('article');
+
+        card.className = 'task-card';
+
+        card.tabIndex = 0;
+
+        card.setAttribute('role', 'button');
+
+        card.setAttribute(
+            'aria-label',
+            `Open task: ${task.title}`
+        );
+
+
+        /* Open task details */
+
+        card.addEventListener('click', () => {
+            openTaskDetails(task.id);
+        });
+
+
+        card.addEventListener('keydown', event => {
+
+            if (
+                event.key === 'Enter' ||
+                event.key === ' '
+            ) {
+
+                event.preventDefault();
+
+                openTaskDetails(task.id);
+
+            }
+
+        });
+
+
+        /* Checkbox */
+
+        const checkbox = document.createElement('button');
+
+        checkbox.type = 'button';
+
+        checkbox.className =
+            `task-checkbox ${
+                task.status === 'done' ? 'checked' : ''
+            }`;
+
+        checkbox.setAttribute(
+            'aria-label',
+            task.status === 'done'
+                ? 'Mark task as not done'
+                : 'Mark task as done'
+        );
+
+
+            checkbox.addEventListener('click', async event => {
+
+            event.stopPropagation();
+
+            const previousStatus = task.status;
+            task.status = task.status === 'done'
+                ? 'todo'
+                : 'done';
+
+            try { await saveTasks(); } catch (error) {
+                task.status = previousStatus;
+                alert(`Could not save task: ${error.message}`);
+            }
+
+            renderTasks();
+            renderLists();
+            renderStatistics();
+            renderShareSummary();
+
+        });
+
+
+        /* Task information */
+
+        const info = document.createElement('div');
+
+        info.className = 'task-info';
+
+
+        const title = document.createElement('h2');
+
+        title.textContent = task.title || 'Untitled task';
+
+
+        if (task.status === 'done') {
+            title.classList.add('task-completed-title');
+        }
+
+
+        const due = document.createElement('p');
+
+        due.className = 'task-time';
+
+        due.textContent = task.dueDate
+            ? `Due ${formatDate(task.dueDate)}`
+            : 'No due date';
+
+
+        info.append(title, due);
+
+        const listName = taskLists.find(list => list.id === task.listId)?.name || 'Inbox';
+        const listLabel = document.createElement('span');
+        listLabel.className = 'task-list-label'; listLabel.textContent = listName;
+        info.appendChild(listLabel);
+
+
+        /* Optional note */
+
+        if (task.note) {
+
+            const note = document.createElement('p');
+
+            note.className = 'task-note';
+
+            note.textContent = task.note;
+
+            info.appendChild(note);
+
+        }
+
+
+        /* Priority */
+
+        const priority = document.createElement('span');
+
+        const priorityValue = task.priority || 'Medium';
+
+        priority.className =
+            `task-priority priority-${priorityValue.toLowerCase()}`;
+
+        priority.textContent = priorityValue;
+
+
+        card.append(
+            checkbox,
+            info,
+            priority
+        );
+
+        taskList.appendChild(card);
+
+    });
+
+}
+
+
+/* =========================================
+   TASK FILTERS
+========================================= */
+
+function setFilter(filter) {
+
+    currentFilter = filter;
+
+    document.querySelectorAll('.filter').forEach(button => {
+
+        const active = button.dataset.filter === filter;
+
+        button.classList.toggle('active', active);
+
+        button.setAttribute(
+            'aria-pressed',
+            String(active)
+        );
+
+    });
+
+    renderTasks();
+
+}
+
+
+/* =========================================
+   ADD AND EDIT TASKS
+========================================= */
+
+function resetTaskForm() {
+
+    if (!taskForm) return;
+
+    taskForm.reset();
+
+    const medium = document.querySelector(
+        'input[name="priority"][value="Medium"]'
+    );
+
+    if (medium) {
+        medium.checked = true;
+    }
+
+    editingTaskId = null;
+
+    setText('form-heading', 'Add a New Task');
+
+    setText('save-button', 'Save Task');
+
+}
+
+
+function openAddTask() {
+
+    resetTaskForm();
+
+    showScreen('add-task');
+
+    const title = getElement('task-title');
+
+    if (title) {
+        title.focus();
+    }
+
+}
+
+
+function openTaskDetails(id) {
+
+    selectedTaskId = id;
+
+    renderTaskDetails(id);
+
+    showScreen('details');
+
+}
+
+
+function renderTaskDetails(id) {
+
+    const task = tasks.find(
+        item => String(item.id) === String(id)
+    );
+
+    if (!task) {
+        showScreen('tasks');
+        return;
+    }
+
+    selectedTaskId = task.id;
+
+
+    setText('details-title', task.title);
+
+    setText(
+        'details-priority',
+        `${task.priority || 'Medium'} priority`
+    );
+
+    setText(
+        'details-date',
+        task.dueDate
+            ? formatDate(task.dueDate)
+            : 'No due date'
+    );
+
+    setText(
+        'details-note',
+        task.note || 'No notes added.'
+    );
+
+    setText(
+        'details-status',
+        statusLabel(task.status)
+    );
+
+
+    const indicator = getElement('status-indicator');
+
+    if (indicator) {
+
+        indicator.className =
+            `status-indicator ${task.status || 'todo'}`;
+
+    }
+
+
+    setDisplay(
+        'progress-action',
+        task.status === 'progress' ? 'none' : 'flex'
+    );
+
+    setDisplay(
+        'done-action',
+        task.status === 'done' ? 'none' : 'flex'
+    );
+
+}
+
+
+function statusLabel(status) {
+
+    return status === 'done'
+        ? 'Completed'
+
+        : status === 'progress'
+            ? 'In Progress'
+
+            : 'To Do';
+
+}
+
+
+/* Update task status */
+
+async function updateSelectedTask(status) {
+
+    const task = tasks.find(
+        item => String(item.id) === String(selectedTaskId)
+    );
+
+    if (!task) return;
+
+    const previousStatus = task.status;
+    task.status = status;
+
+    try { await saveTasks(); } catch (error) { task.status = previousStatus; alert(`Could not save task: ${error.message}`); return; }
+
+    renderTasks();
+    renderLists();
+
+    renderTaskDetails(task.id);
+
+    renderStatistics();
+
+    renderShareSummary();
+
+}
+
+
+/* Edit selected task */
+
+function editSelectedTask() {
+
+    const task = tasks.find(
+        item => String(item.id) === String(selectedTaskId)
+    );
+
+    if (!task || !taskForm) return;
+
+    editingTaskId = task.id;
+
+    taskForm.reset();
+
+
+    const title = getElement('task-title');
+
+    const dueDate = getElement('task-due-date');
+
+    const note = getElement('task-note');
+
+
+    if (title) {
+        title.value = task.title || '';
+    }
+
+    if (dueDate) {
+        dueDate.value = task.dueDate || '';
+    }
+
+    if (note) {
+        note.value = task.note || '';
+    }
+
+
+    const priority = document.querySelector(
+        `input[name="priority"][value="${task.priority || 'Medium'}"]`
+    );
+
+    if (priority) {
+        priority.checked = true;
+    }
+
+    const listSelect = getElement('task-list-select');
+    if (listSelect) listSelect.value = task.listId || taskLists[0]?.id || 'inbox';
+
+
+    setText('form-heading', 'Edit Task');
+
+    setText('save-button', 'Save Changes');
+
+    showScreen('add-task');
+
+}
+
+
+/* Save task */
+
+if (taskForm) {
+
+    taskForm.addEventListener('submit', async event => {
+
+        event.preventDefault();
+
+
+        const titleElement = getElement('task-title');
+
+        const dueDateElement = getElement('task-due-date');
+
+        const noteElement = getElement('task-note');
+        const listSelect = getElement('task-list-select');
+
+
+        if (!titleElement) return;
+
+
+        const title = titleElement.value.trim();
+
+        if (!title) {
+
+            titleElement.focus();
+
+            return;
+        }
+
+
+        const dueDate = dueDateElement
+            ? dueDateElement.value
+            : '';
+
+        const note = noteElement
+            ? noteElement.value.trim()
+            : '';
+
+
+        const priority = document.querySelector(
+            'input[name="priority"]:checked'
+        )?.value || 'Medium';
+
+        const previousTasks = tasks.map(task => ({ ...task }));
+
+
+        if (editingTaskId !== null) {
+
+            const task = tasks.find(
+                item => String(item.id) === String(editingTaskId)
+            );
+
+            if (task) {
+
+                Object.assign(task, {
+                    title,
+                    dueDate,
+                    note,
+                    priority,
+                    listId: listSelect?.value || 'inbox'
+                });
+
+            }
+
+        } else {
+
+            tasks.unshift({
+
+                id: newId(),
+
+                title,
+
+                dueDate,
+
+                note,
+
+                priority,
+                listId: listSelect?.value || taskLists[0]?.id || 'inbox',
+
+                status: 'todo',
+
+                createdAt: new Date().toISOString()
+
+            });
+
+        }
+
+
+        try { await saveTasks(); } catch (error) {
+            tasks = previousTasks;
+            alert(`Could not save task: ${error.message}`);
+            return;
+        }
+
+        resetTaskForm();
+
+        setFilter('all');
+
+        renderLists();
+        renderTasks();
+
+        renderStatistics();
+
+        renderShareSummary();
+
+        showScreen('tasks');
+
+    });
+
+}
+
+
+/* =========================================
+   STATISTICS — DATE FILTERING
+========================================= */
+
+function getPeriodStart(period, now) {
+
+    const start = new Date(now);
+
+
+    if (period === 'week') {
+
+        const day = (now.getDay() + 6) % 7;
+
+        start.setDate(now.getDate() - day);
+
+        start.setHours(0, 0, 0, 0);
+
+
+    } else if (period === 'month') {
+
+        start.setDate(1);
+
+        start.setHours(0, 0, 0, 0);
+
+
+    } else {
+
+        start.setMonth(0, 1);
+
+        start.setHours(0, 0, 0, 0);
+
+    }
+
+
+    return start;
+
+}
+
+
+function getTaskCreationDate(task, now) {
+
+    const date = new Date(
+        task.createdAt || task.dueDate || now
+    );
+
+    return Number.isNaN(date.getTime())
+        ? now
+        : date;
+
+}
+
+
+/* =========================================
+   STATISTICS — RENDERING
+========================================= */
+
+function renderStatistics() {
+
+    const now = new Date();
+
+    const start = getPeriodStart(currentPeriod, now);
+
+
+    const periodTasks = tasks.filter(task => {
+
+        const created = getTaskCreationDate(task, now);
+
+        return created >= start && created <= now;
+
+    });
+
+
+    const total = periodTasks.length;
+
+
+    const completed = periodTasks.filter(
+        task => task.status === 'done'
+    ).length;
+
+
+    const inProgress = periodTasks.filter(
+        task => task.status === 'progress'
+    ).length;
+
+
+    const pending = periodTasks.filter(
+        task => task.status === 'todo' || !task.status
+    ).length;
+
+
+    const overdue = periodTasks.filter(task => {
+
+        if (!task.dueDate || task.status === 'done') {
+            return false;
+        }
+
+        return new Date(
+            `${task.dueDate}T23:59:59`
+        ) < now;
+
+    }).length;
+
+
+    const percentage = total
+        ? Math.round((completed / total) * 100)
+        : 0;
+
+
+    updateStatisticsNumbers({
+
+        total,
+
+        completed,
+
+        pending,
+
+        overdue
+
+    });
+
+
+    updateStatisticsHero(
+        percentage,
+        total,
+        completed
+    );
+
+
+    updateStatisticsBreakdown({
+
+        total,
+
+        completed,
+
+        inProgress,
+
+        pending
+
+    });
+
+
+    updateStatisticsInsight({
+
+        total,
+
+        completed,
+
+        inProgress,
+
+        pending,
+
+        percentage
+
+    });
+
+}
+
+
+/* =========================================
+   STATISTICS — NUMBER CARDS
+========================================= */
+
+function updateStatisticsNumbers(data) {
+
+    setText('total-tasks', data.total);
+
+    setText('completed-tasks', data.completed);
+
+    setText('pending-tasks', data.pending);
+
+    setText('overdue-tasks', data.overdue);
+
+}
+
+
+/* =========================================
+   STATISTICS — HERO CARD
+========================================= */
+
+function updateStatisticsHero(percentage, total, completed) {
+
+    const ring = document.querySelector('.stats-ring');
+
+    const progressRing = getElement('progress-ring');
+
+    const percentageText = getElement('completion-percentage');
+
+    const ringPercentage = getElement('ring-percentage');
+
+    const message = getElement('stats-message');
+
+    const insight = getElement('stats-insight-text');
+
+    const miniProgress = getElement('stats-mini-progress');
+
+    const progressLabel = getElement('stats-progress-label');
+
+    const periodTitle = getElement('stats-period-title');
+
+
+    const titles = {
+
+        week: 'Your weekly progress',
+
+        month: 'Your monthly progress',
+
+        year: 'Your yearly progress'
+
+    };
+
+
+    if (periodTitle) {
+        periodTitle.textContent = titles[currentPeriod] || titles.week;
+    }
+
+
+    if (percentageText) {
+        percentageText.textContent = `${percentage}%`;
+    }
+
+    if (ringPercentage) {
+        ringPercentage.textContent = `${percentage}%`;
+    }
+
+
+    /* Progress ring */
+
+    const ringElement = ring || progressRing;
+
+    if (ringElement) {
+
+        const degrees = percentage * 3.6;
+
+        ringElement.style.background = `
+            conic-gradient(
+                #ffffff ${degrees}deg,
+                rgba(255,255,255,.2) ${degrees}deg
+            )
+        `;
+
+        ringElement.style.setProperty(
+            '--progress',
+            `${percentage}%`
+        );
+
+    }
+
+
+    /* Mini progress */
+
+    if (miniProgress) {
+        miniProgress.style.width = `${percentage}%`;
+    }
+
+    if (progressLabel) {
+        progressLabel.textContent = `${percentage}%`;
+    }
+
+
+    /* Dynamic messages */
+
+    let heading = '';
+
+    let description = '';
+
+
+    if (total === 0) {
+
+        heading = 'A fresh start!';
+
+        description =
+            'You have no tasks in this period yet. Add a task and start building your productivity.';
+
+
+    } else if (percentage === 100) {
+
+        heading = 'Outstanding work!';
+
+        description =
+            'You have completed every task in this period. Keep that momentum going!';
+
+
+    } else if (percentage >= 75) {
+
+        heading = 'Amazing progress!';
+
+        description =
+            `You've completed ${completed} out of ${total} tasks. You're doing a great job staying on track.`;
+
+
+    } else if (percentage >= 40) {
+
+        heading = "You're making progress!";
+
+        description =
+            `You've finished ${completed} out of ${total} tasks. Keep working through your list.`;
+
+
+    } else if (completed > 0) {
+
+        heading = 'Keep moving forward!';
+
+        description =
+            `You've completed ${completed} task${completed === 1 ? '' : 's'} so far. Every completed task is progress.`;
+
+
+    } else {
+
+        heading = 'Time to get started!';
+
+        description =
+            'You have tasks waiting for you. Pick one and take the first step.';
+
+    }
+
+
+    if (message) {
+        message.textContent = heading;
+    }
+
+    if (insight) {
+        insight.textContent = description;
+    }
+
+}
+
+
+/* =========================================
+   STATISTICS — TASK BREAKDOWN
+========================================= */
+
+function updateStatisticsBreakdown(data) {
+
+    const total = data.total;
+
+
+    const donePercentage = total
+        ? (data.completed / total) * 100
+        : 0;
+
+
+    const progressPercentage = total
+        ? (data.inProgress / total) * 100
+        : 0;
+
+
+    const todoPercentage = total
+        ? (data.pending / total) * 100
+        : 0;
+
+
+    setText(
+        'breakdown-done-count',
+        data.completed
+    );
+
+    setText(
+        'breakdown-progress-count',
+        data.inProgress
+    );
+
+    setText(
+        'breakdown-todo-count',
+        data.pending
+    );
+
+
+    setWidth(
+        'breakdown-done-bar',
+        `${donePercentage}%`
+    );
+
+    setWidth(
+        'breakdown-progress-bar',
+        `${progressPercentage}%`
+    );
+
+    setWidth(
+        'breakdown-todo-bar',
+        `${todoPercentage}%`
+    );
+
+}
+
+
+/* =========================================
+   STATISTICS — PRODUCTIVITY INSIGHT
+========================================= */
+
+function updateStatisticsInsight(data) {
+
+    const tip = getElement('stats-tip-text');
+
+    if (!tip) return;
+
+
+    if (data.total === 0) {
+
+        tip.textContent =
+            'Start by adding a few tasks. Your productivity journey begins with one small step.';
+
+        return;
+
+    }
+
+
+    if (data.percentage === 100) {
+
+        tip.textContent =
+            'You have completed all your tasks for this period. Take a moment to appreciate your progress!';
+
+        return;
+
+    }
+
+
+    if (data.pending > data.completed) {
+
+        tip.textContent =
+            'Try focusing on one task at a time. Completing smaller tasks can help build momentum.';
+
+        return;
+
+    }
+
+
+    if (data.inProgress > 0) {
+
+        tip.textContent =
+            `You have ${data.inProgress} task${data.inProgress === 1 ? '' : 's'} in progress. Focus on finishing what you've already started.`;
+
+        return;
+
+    }
+
+
+    tip.textContent =
+        "You're making progress. Stay consistent and keep moving forward.";
+
+}
+
+
+/* =========================================
+   STATISTICS FILTER EVENTS
+========================================= */
+
+document.querySelectorAll('.stats-filter').forEach(button => {
+
+    button.addEventListener('click', () => {
+
+        const period = button.dataset.period;
+
+        if (!['week', 'month', 'year'].includes(period)) {
+            return;
+        }
+
+        currentPeriod = period;
+
+
+        document.querySelectorAll('.stats-filter').forEach(item => {
+
+            const active = item === button;
+
+            item.classList.toggle('active', active);
+
+            item.setAttribute(
+                'aria-pressed',
+                String(active)
+            );
+
+        });
+
+
+        renderStatistics();
+
+    });
+
+});
+
+
+/* =========================================
+   SHARE SCREEN
+========================================= */
+
+function buildTaskSummary() {
+
+    const total = tasks.length;
+
+
+    const completed = tasks.filter(
+        task => task.status === 'done'
+    ).length;
+
+
+    const inProgress = tasks.filter(
+        task => task.status === 'progress'
+    ).length;
+
+
+    const pending = tasks.filter(
+        task => task.status !== 'done' &&
+            task.status !== 'progress'
+    ).length;
+
+
+    const lines = tasks.length
+
+        ? tasks.map((task, index) => {
+
+            const status = statusLabel(task.status);
+
+            const due = task.dueDate
+                ? ` — Due ${formatDate(task.dueDate)}`
+                : '';
+
+            const priority = task.priority
+                ? ` — ${task.priority} priority`
+                : '';
+
+            return `${index + 1}. ${task.title} [${status}]${due}${priority}`;
+
+        })
+
+        : ['No tasks have been added yet.'];
+
+
+    return [
+
+        'MyTasks — Task overview',
+
+        '',
+
+        `Total tasks: ${total}`,
+
+        `Completed: ${completed}`,
+
+        `In progress: ${inProgress}`,
+
+        `To do: ${pending}`,
+
+        '',
+
+        'MY TASKS',
+
+        ...lines,
+
+        '',
+
+        'Shared from MyTasks.'
+
+    ].join('\n');
+
+}
+
+
+/* Render share summary */
+
+function renderShareSummary() {
+
+    const total = tasks.length;
+
+
+    const completed = tasks.filter(
+        task => task.status === 'done'
+    ).length;
+
+
+    const pending = tasks.filter(
+        task => task.status === 'todo' || !task.status
+    ).length;
+
+
+    const percentage = total
+        ? Math.round((completed / total) * 100)
+        : 0;
+
+
+    setText('share-total', total);
+
+    setText('share-completed', completed);
+
+    setText('share-pending', pending);
+
+
+    setWidth(
+        'share-progress-bar',
+        `${percentage}%`
+    );
+
+
+    setText(
+        'share-progress-caption',
+
+        total
+            ? `${percentage}% of your tasks completed`
+            : 'Add a few tasks to start tracking your progress.'
+
+    );
+
+}
+
+
+/* Share feedback */
+
+function showShareFeedback(message) {
+
+    const feedback = getElement('share-feedback');
+
+    if (!feedback) return;
+
+
+    feedback.textContent = message;
+
+
+    clearTimeout(showShareFeedback.timer);
+
+
+    showShareFeedback.timer = setTimeout(() => {
+
+        feedback.textContent = '';
+
+    }, 3500);
+
+}
+
+
+/* Clipboard */
+
+async function copyText(text) {
+
+    if (
+        navigator.clipboard &&
+        window.isSecureContext
+    ) {
+
+        await navigator.clipboard.writeText(text);
+
+        return;
+
+    }
+
+
+    const temporary = document.createElement('textarea');
+
+    temporary.value = text;
+
+    temporary.setAttribute('readonly', '');
+
+    temporary.style.position = 'fixed';
+
+    temporary.style.opacity = '0';
+
+    document.body.appendChild(temporary);
+
+
+    temporary.select();
+
+
+    const copied = document.execCommand('copy');
+
+
+    temporary.remove();
+
+
+    if (!copied) {
+        throw new Error('Clipboard unavailable');
+    }
+
+}
+
+
+/* =========================================
+   SHARE BUTTON EVENTS
+========================================= */
+
+addClick('share-native', async () => {
+
+    const text = buildTaskSummary();
+
+
+    if (navigator.share) {
+
+        try {
+
+            await navigator.share({
+
+                title: 'MyTasks overview',
+
+                text
+
+            });
+
+        } catch (error) {
+
+            if (error.name !== 'AbortError') {
+
+                showShareFeedback(
+                    'Sharing could not be opened on this device.'
+                );
+
+            }
+
+        }
+
+    } else {
+
+        try {
+
+            await copyText(text);
+
+            showShareFeedback(
+                'Task summary copied. You can paste it into any app.'
+            );
+
+        } catch {
+
+            showShareFeedback(
+                'Could not copy the task summary. Try another sharing option.'
+            );
+
+        }
+
+    }
+
+});
+
+
+addClick('share-email', () => {
+
+    const subject = encodeURIComponent(
+        'MyTasks — My task overview'
+    );
+
+    const body = encodeURIComponent(
+        buildTaskSummary()
+    );
+
+    window.location.href =
+        `mailto:?subject=${subject}&body=${body}`;
+
+});
+
+
+addClick('share-copy', async () => {
+
+    try {
+
+        await copyText(buildTaskSummary());
+
+        showShareFeedback(
+            'Your task summary has been copied.'
+        );
+
+    } catch {
+
+        showShareFeedback(
+            'Clipboard access is not available in this browser.'
+        );
+
+    }
+
+});
+
+
+addClick('share-app-link', async () => {
+
+    try {
+
+        await copyText(
+            window.location.href.split('#')[0]
+        );
+
+        showShareFeedback(
+            'MyTasks page link copied.'
+        );
+
+    } catch {
+
+        showShareFeedback(
+            'Could not copy the page link in this browser.'
+        );
+
+    }
+
+});
+
+
+/* =========================================
+   PROFILE & SETTINGS
+========================================= */
+
+function getProfile() {
+
+    try {
+
+        return JSON.parse(
+            localStorage.getItem('myTasksProfile') || '{}'
+        );
+
+    } catch {
+
+        return {};
+
+    }
+
+}
+
+
+function renderProfile() {
+
+    const profile = getProfile();
+
+
+    const name = currentUser
+        ? (currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email || 'Account')
+        : (profile.name || 'Your Name');
+
+    const email = currentUser?.email || profile.email || 'Set up your account';
+
+
+    document.querySelectorAll('[data-profile-name]').forEach(element => {
+
+        element.textContent = name;
+
+    });
+
+
+    document.querySelectorAll('[data-profile-email]').forEach(element => {
+
+        element.textContent = email;
+
+    });
+
+
+    const initials = name === 'Your Name'
+
+        ? 'U'
+
+        : name.trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map(part => part[0])
+            .join('')
+            .toUpperCase();
+
+
+    document.querySelectorAll('[data-profile-initials]').forEach(element => {
+
+        element.textContent = initials || 'U';
+
+    });
+
+}
+
+
+/* Populate profile form */
+
+function populateProfileForm() {
+
+    const profile = getProfile();
+
+
+    const nameInput = getElement('profile-name-input');
+
+    const emailInput = getElement('profile-email-input');
+
+
+    if (nameInput) {
+        nameInput.value = profile.name || '';
+    }
+
+    if (emailInput) {
+        emailInput.value = profile.email || '';
+    }
+
+}
+
+
+/* Save profile */
+
+addSubmit('profile-form', event => {
+
+    event.preventDefault();
+
+
+    const nameInput = getElement('profile-name-input');
+
+    const emailInput = getElement('profile-email-input');
+
+
+    const name = nameInput
+        ? nameInput.value.trim()
+        : '';
+
+
+    const email = emailInput
+        ? emailInput.value.trim()
+        : '';
+
+
+    if (!name) {
+
+        if (nameInput) {
+            nameInput.focus();
+        }
+
+        return;
+
+    }
+
+
+    localStorage.setItem(
+        'myTasksProfile',
+        JSON.stringify({
+            name,
+            email
+        })
+    );
+
+
+    renderProfile();
+
+    showScreen('account');
+
+});
+
+
+/* =========================================
+   THEME SETTINGS
+========================================= */
+
+function applyTheme(theme) {
+
+    const prefersDark = window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+
+    const dark = theme === 'dark' ||
+        (
+            theme === 'system' &&
+            prefersDark
+        );
+
+
+    document.body.dataset.theme = dark
+        ? 'dark'
+        : 'light';
+
+
+    document.querySelectorAll('[data-theme-choice]').forEach(button => {
+
+        button.classList.toggle(
+            'active',
+            button.dataset.themeChoice === theme
+        );
+
+    });
+
+}
+
+
+/* Theme selection */
+
+document.querySelectorAll('[data-theme-choice]').forEach(button => {
+
+    button.addEventListener('click', () => {
+
+        const theme = button.dataset.themeChoice;
+
+        if (!['light', 'dark', 'system'].includes(theme)) {
+            return;
+        }
+
+
+        localStorage.setItem(
+            'myTasksTheme',
+            theme
+        );
+
+
+        applyTheme(theme);
+
+    });
+
+});
+
+
+/* Load saved theme */
+
+const savedTheme = localStorage.getItem('myTasksTheme') || 'system';
+
+applyTheme(savedTheme);
+
+
+/* Watch system theme changes */
+
+if (window.matchMedia) {
+
+    const colorScheme = window.matchMedia(
+        '(prefers-color-scheme: dark)'
+    );
+
+    const handleThemeChange = () => {
+
+        if (
+            (localStorage.getItem('myTasksTheme') || 'system') === 'system'
+        ) {
+
+            applyTheme('system');
+
+        }
+
+    };
+
+
+    if (colorScheme.addEventListener) {
+
+        colorScheme.addEventListener(
+            'change',
+            handleThemeChange
+        );
+
+    } else if (colorScheme.addListener) {
+
+        colorScheme.addListener(
+            handleThemeChange
+        );
+
+    }
+
+}
+
+
+/* =========================================
+   NOTIFICATION PREFERENCES
+========================================= */
+
+const savedSettings = (() => {
+
+    try {
+
+        return JSON.parse(
+            localStorage.getItem('myTasksSettings') || '{}'
+        );
+
+    } catch {
+
+        return {};
+
+    }
+
+})();
+
+
+document.querySelectorAll('[data-setting]').forEach(input => {
+
+    input.checked = Boolean(
+        savedSettings[input.dataset.setting]
+    );
+
+
+    input.addEventListener('change', () => {
+
+        savedSettings[input.dataset.setting] = input.checked;
+
+
+        localStorage.setItem(
+            'myTasksSettings',
+            JSON.stringify(savedSettings)
+        );
+
+    });
+
+});
+
+
+/* =========================================
+   TASK SCREEN EVENTS
+========================================= */
+
+addClick('open-add-task', openAddTask);
+
+
+addClick('back-button', () => {
+    showScreen('tasks');
+});
+
+
+addClick('cancel-button', () => {
+
+    const wasEditing = editingTaskId !== null;
+
+    resetTaskForm();
+
+    showScreen(
+        wasEditing ? 'details' : 'tasks'
+    );
+
+});
+
+
+addClick('details-back', () => {
+    showScreen('tasks');
+});
+
+
+addClick('stats-back', () => {
+    showScreen('tasks');
+});
+
+
+addClick('progress-action', () => {
+    updateSelectedTask('progress');
+});
+
+
+addClick('done-action', () => {
+    updateSelectedTask('done');
+});
+
+
+addClick('edit-action', editSelectedTask);
+
+
+/* Delete selected task */
+
+addClick('delete-action', async () => {
+
+    const task = tasks.find(
+        item => String(item.id) === String(selectedTaskId)
+    );
+
+    if (!task) return;
+
+
+    if (!confirm(`Delete “${task.title}”?`)) {
+        return;
+    }
+
+
+    const previousTasks = tasks;
+    tasks = tasks.filter(
+        item => String(item.id) !== String(selectedTaskId)
+    );
+
+
+    try { await saveTasks(); } catch (error) { tasks = previousTasks; alert(`Could not delete task: ${error.message}`); return; }
+
+
+    selectedTaskId = null;
+
+
+    renderTasks();
+    renderLists();
+
+    renderStatistics();
+
+    renderShareSummary();
+
+
+    showScreen('tasks');
+
+});
+
+
+/* =========================================
+   NAVIGATION EVENTS
+========================================= */
+
+
+/* Task filters */
+
+document.querySelectorAll('.filter').forEach(button => {
+
+    button.addEventListener('click', () => {
+
+        setFilter(button.dataset.filter);
+
+    });
+
+});
+
+
+/* Main navigation */
+
+document.querySelectorAll('.nav-item').forEach(button => {
+
+    button.addEventListener('click', () => {
+
+        showScreen(button.dataset.nav);
+
+    });
+
+});
+
+
+/* Open screens */
+
+document.querySelectorAll('[data-open]').forEach(button => {
+
+    button.addEventListener('click', () => {
+
+        const name = button.dataset.open;
+
+
+        if (name === 'edit-profile') {
+            populateProfileForm();
+        }
+
+
+        showScreen(name);
+
+    });
+
+});
+
+
+/* Back navigation */
+
+document.querySelectorAll('[data-back]').forEach(button => {
+
+    button.addEventListener('click', () => {
+
+        showScreen(button.dataset.back);
+
+    });
+
+});
+
+
+/* =========================================
+   PRIVACY ACTIONS
+========================================= */
+
+addClick('clear-history', async () => {
+
+    if (!confirm('Permanently delete all saved tasks?')) {
+        return;
+    }
+
+
+    const previousTasks = tasks;
+    tasks = [];
+
+    selectedTaskId = null;
+
+    try { await saveTasks(); } catch (error) { tasks = previousTasks; alert(`Could not clear tasks: ${error.message}`); return; }
+
+
+    renderTasks();
+    renderLists();
+
+    renderStatistics();
+
+    renderShareSummary();
+
+
+    showScreen('tasks');
+
+});
+
+
+/* Delete account */
+
+addClick('delete-account', () => {
+    alert('Account deletion must be completed by an administrator in the Supabase dashboard under Authentication > Users.');
+});
+
+
+/* Change password */
+
+addClick('change-password', () => {
+
+    alert(
+        'Password management is not connected in this local prototype.'
+    );
+
+});
+
+
+/* Sign out */
+
+addClick('sign-out', async () => {
+    if (!supabaseClient) return;
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) alert(`Could not sign out: ${error.message}`);
+});
+
+function updateAuthMode() {
+    const signingIn = authMode === 'signin';
+    setText('auth-heading', signingIn ? 'Welcome back' : 'Create your account');
+    setText('auth-submit', signingIn ? 'Sign in' : 'Create account');
+    setText('auth-switch-label', signingIn ? 'New to MyTasks?' : 'Already have an account?');
+    setText('auth-switch', signingIn ? 'Create an account' : 'Sign in');
+    const password = getElement('auth-password');
+    if (password) password.autocomplete = signingIn ? 'current-password' : 'new-password';
+    setText('auth-feedback', '');
+}
+
+addClick('auth-switch', () => { authMode = authMode === 'signin' ? 'signup' : 'signin'; updateAuthMode(); });
+
+addClick('toggle-auth-password', () => {
+    const password = getElement('auth-password');
+    const toggle = getElement('toggle-auth-password');
+    if (!password || !toggle) return;
+    const visible = password.type === 'password';
+    password.type = visible ? 'text' : 'password';
+    toggle.setAttribute('aria-pressed', String(visible));
+    toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    toggle.title = visible ? 'Hide password' : 'Show password';
+});
+
+document.querySelectorAll('[data-provider]').forEach(button => {
+    button.addEventListener('click', async () => {
+        if (!supabaseClient) {
+            setText('auth-feedback', 'Add your Supabase URL and publishable key first.');
+            return;
+        }
+        setText('auth-feedback', `Connecting to ${button.dataset.provider}…`);
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+            provider: button.dataset.provider.toLowerCase(),
+            options: { redirectTo: `${window.location.origin}${window.location.pathname}` }
+        });
+        if (error) setText('auth-feedback', error.message);
+    });
+});
+
+addSubmit('auth-form', async event => {
+    event.preventDefault();
+    if (!supabaseClient) {
+        setText('auth-feedback', 'Add your Supabase URL and publishable key first.');
+        return;
+    }
+    const email = getElement('auth-email')?.value.trim();
+    const password = getElement('auth-password')?.value;
+    setText('auth-feedback', authMode === 'signin' ? 'Signing in…' : 'Creating your account…');
+    const result = authMode === 'signin'
+        ? await supabaseClient.auth.signInWithPassword({ email, password })
+        : await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` } });
+    if (result.error) {
+        setText('auth-feedback', result.error.message);
+    } else if (authMode === 'signup' && !result.data.session) {
+        setText('auth-feedback', 'Account created. Check your email to confirm it, then sign in.');
+    }
+});
+
+
+/* =========================================
+   INITIALISE APPLICATION
+========================================= */
+
+function initialiseApp() {
+
+    setTodayDate();
+
+    renderTasks();
+    renderLists();
+
+    renderStatistics();
+
+    renderShareSummary();
+
+    renderProfile();
+
+
+    // Preserve the OAuth callback fragment until Supabase reads it during client initialization.
+    showScreen('auth', { history: 'none' });
+    initializeCloudAuth();
+
+}
+
+
+/* Start application */
+
+initialiseApp();

@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+fontend/supabase-config.js
+backend/.env
+__pycache__/
+*.py[cod]
+.idea/
+MyTasks.iml
+.DS_Store
