@@ -2384,6 +2384,17 @@ document.querySelectorAll('[data-setting]').forEach(input => {
 
 });
 
+if (Object.values(savedSettings).some(Boolean)) {
+    const feedback = getElement('notifications-feedback');
+    if (!('Notification' in window)) {
+        if (feedback) feedback.textContent = 'This browser does not support notifications.';
+    } else if (Notification.permission === 'denied') {
+        if (feedback) feedback.textContent = 'Notifications are blocked for this site. Allow them in your browser site settings to receive reminders.';
+    } else if (Notification.permission === 'default') {
+        if (feedback) feedback.textContent = 'Allow browser notifications by turning a reminder off and on.';
+    }
+}
+
 
 /* =========================================
    TASK SCREEN EVENTS
