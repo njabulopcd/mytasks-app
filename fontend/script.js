@@ -207,6 +207,7 @@ async function activateSession(user) {
     try {
         await loadAccountData();
         renderSignedInUser(currentUser);
+        startNotificationChecks();
         const route = readAppRoute();
         const canRestoreDetails = route.screen === 'details' &&
             route.taskId !== null &&
@@ -2280,6 +2281,75 @@ const savedSettings = (() => {
 })();
 
 
+function localDateKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function notificationLog() {
+    try { return JSON.parse(localStorage.getItem('myTasksNotificationLog') || '{}'); }
+    catch { return {}; }
+}
+
+function sendNotificationOnce(key, title, body) {
+    if (!currentUser || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const log = notificationLog();
+    const scopedKey = `${currentUser.id}:${key}`;
+    if (log[scopedKey]) return;
+    try {
+        new Notification(title, { body, tag: scopedKey });
+        log[scopedKey] = Date.now();
+        localStorage.setItem('myTasksNotificationLog', JSON.stringify(log));
+    } catch (error) {
+        const feedback = getElement('notifications-feedback');
+        if (feedback) feedback.textContent = `Could not show a notification: ${error.message}`;
+    }
+}
+
+function runNotificationChecks() {
+    if (!currentUser || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const today = new Date();
+    const todayKey = localDateKey(today);
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const tomorrowKey = localDateKey(tomorrow);
+    const openTasks = tasks.filter(task => task.status !== 'done' && task.dueDate);
+
+    if (savedSettings.taskReminders) {
+        openTasks.filter(task => task.dueDate === todayKey).forEach(task => {
+            sendNotificationOnce(`task-due:${todayKey}:${task.id}`, 'Task due today', task.title);
+        });
+    }
+
+    if (savedSettings.dueDateAlerts) {
+        openTasks.filter(task => task.dueDate === tomorrowKey).forEach(task => {
+            sendNotificationOnce(`task-tomorrow:${todayKey}:${task.id}`, 'Task due tomorrow', task.title);
+        });
+    }
+
+    if (savedSettings.dailySummary && today.getHours() >= 9) {
+        const dueToday = openTasks.filter(task => task.dueDate === todayKey).length;
+        const overdue = openTasks.filter(task => task.dueDate < todayKey).length;
+        const otherOpen = tasks.filter(task => task.status !== 'done').length;
+        const parts = [`${otherOpen} open ${otherOpen === 1 ? 'task' : 'tasks'}`];
+        if (dueToday) parts.push(`${dueToday} due today`);
+        if (overdue) parts.push(`${overdue} overdue`);
+        sendNotificationOnce(`daily-summary:${todayKey}`, 'Your MyTasks daily summary', parts.join(' · '));
+    }
+}
+
+let notificationCheckTimer = null;
+
+function startNotificationChecks() {
+    runNotificationChecks();
+    if (notificationCheckTimer === null) {
+        notificationCheckTimer = window.setInterval(runNotificationChecks, 60_000);
+        window.addEventListener('focus', runNotificationChecks);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) runNotificationChecks();
+        });
+    }
+}
+
+
 document.querySelectorAll('[data-setting]').forEach(input => {
 
     input.checked = Boolean(
@@ -2287,16 +2357,29 @@ document.querySelectorAll('[data-setting]').forEach(input => {
     );
 
 
-    input.addEventListener('change', () => {
-
-        savedSettings[input.dataset.setting] = input.checked;
-
-
-        localStorage.setItem(
-            'myTasksSettings',
-            JSON.stringify(savedSettings)
-        );
-
+    input.addEventListener('change', async () => {
+        const key = input.dataset.setting;
+        const feedback = getElement('notifications-feedback');
+        if (input.checked) {
+            if (!('Notification' in window)) {
+                input.checked = false;
+                if (feedback) feedback.textContent = 'This browser does not support notifications.';
+                return;
+            }
+            let permission = Notification.permission;
+            if (permission === 'default') permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                input.checked = false;
+                if (feedback) feedback.textContent = 'Allow notifications in your browser settings to turn on reminders.';
+                return;
+            }
+            if (feedback) feedback.textContent = 'Notifications are allowed. Reminders run while MyTasks is open.';
+        } else if (feedback) {
+            feedback.textContent = 'Notification preference updated.';
+        }
+        savedSettings[key] = input.checked;
+        localStorage.setItem('myTasksSettings', JSON.stringify(savedSettings));
+        runNotificationChecks();
     });
 
 });

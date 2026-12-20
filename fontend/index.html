@@ -752,14 +752,14 @@
 
             <div class="info-panel">
                 <p>
-                    These switches save your reminder preferences on this device. Browser push notifications are not available yet.
+                    Browser alerts work while MyTasks is open. Allow notifications in your browser when asked. Alerts do not run while the app is closed.
                 </p>
             </div>
 
             <div class="setting-control">
                 <div>
                     <strong>Task reminders</strong>
-                    <small>Remind me about tasks I need to complete.</small>
+                    <small>Alert me when an open task is due today.</small>
                 </div>
                 <input class="setting-switch" type="checkbox"
                        data-setting="taskReminders" aria-label="Task reminders">
@@ -768,7 +768,7 @@
             <div class="setting-control">
                 <div>
                     <strong>Due-date alerts</strong>
-                    <small>Highlight tasks approaching their due dates.</small>
+                    <small>Alert me one day before a task is due.</small>
                 </div>
                 <input class="setting-switch" type="checkbox"
                        data-setting="dueDateAlerts" aria-label="Due-date alerts">
@@ -777,11 +777,12 @@
             <div class="setting-control">
                 <div>
                     <strong>Daily summary</strong>
-                    <small>Show a daily overview of my tasks.</small>
+                    <small>Send me a morning summary of open tasks.</small>
                 </div>
                 <input class="setting-switch" type="checkbox"
                        data-setting="dailySummary" aria-label="Daily summary">
             </div>
+            <p class="settings-feedback" id="notifications-feedback" role="status" aria-live="polite"></p>
         </div>
     </section>
 
