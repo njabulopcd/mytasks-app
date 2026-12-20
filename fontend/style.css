@@ -2700,6 +2700,9 @@ body[data-theme="dark"] .share-action-primary .share-action-arrow {
 .auth-divider:before,.auth-divider:after { content:""; height:1px; flex:1; background:#e9e9ef; }
 .auth-card form { text-align:left; }
 .auth-card form .save-button { width:100%; margin-top:8px; }
+.forgot-password-link { display:block; margin:9px 0 0 auto; padding:4px 0; border:0; background:transparent; color:var(--primary); font-size:.78rem; font-weight:700; }
+.forgot-password-link:hover { text-decoration:underline; }
+.forgot-password-link[hidden] { display:none; }
 .auth-switch { margin:19px 0 0; color:#777987; font-size:.9rem; }
 #auth-switch,.auth-back { border:0; padding:0; background:transparent; color:#5b55d8; font:inherit; font-weight:700; cursor:pointer; }
 .auth-feedback { min-height:20px; margin:12px 0 0; color:#9a4b25; font-size:.8rem; line-height:1.45; }
@@ -2786,6 +2789,7 @@ body[data-theme="dark"] .task-list-option.active, body[data-theme="dark"] .task-
 .verification-resend { margin-top: 13px; padding: 8px 10px; border: 0; background: transparent; color: var(--primary); font-size: .85rem; font-weight: 700; }
 .verification-resend:hover { text-decoration: underline; }
 .verification-feedback { min-height: 20px; margin-top: 10px; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.app-message-dialog #app-message-okay { width: 100%; margin-top: 22px; }
 body[data-theme="dark"] .verification-dialog { border-color: var(--border); background: var(--surface); }
 
 @media (max-width: 520px) {

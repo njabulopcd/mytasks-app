@@ -2676,10 +2676,57 @@ function updateAuthMode() {
     setText('auth-switch', signingIn ? 'Create an account' : 'Sign in');
     const password = getElement('auth-password');
     if (password) password.autocomplete = signingIn ? 'current-password' : 'new-password';
+    const forgot = getElement('forgot-password');
+    if (forgot) forgot.hidden = !signingIn;
     setText('auth-feedback', '');
 }
 
 addClick('auth-switch', () => { authMode = authMode === 'signin' ? 'signup' : 'signin'; updateAuthMode(); });
+
+function showAuthMessage(title, message) {
+    setText('auth-feedback', '');
+    setText('app-message-heading', title);
+    setText('app-message-copy', message);
+    const modal = getElement('app-message-modal');
+    if (modal) modal.hidden = false;
+    getElement('app-message-okay')?.focus();
+}
+
+function closeAuthMessage() {
+    const modal = getElement('app-message-modal');
+    if (modal) modal.hidden = true;
+}
+
+addClick('app-message-close', closeAuthMessage);
+addClick('app-message-okay', closeAuthMessage);
+
+addClick('forgot-password', async () => {
+    const emailInput = getElement('auth-email');
+    const email = emailInput?.value.trim() || '';
+    if (!email || emailInput?.validity.typeMismatch) {
+        showAuthMessage('Enter your email address', 'Type the email address for your MyTasks account, then select Forgot password again.');
+        emailInput?.focus();
+        return;
+    }
+    if (!supabaseClient) {
+        showAuthMessage('Password reset unavailable', 'MyTasks cannot connect to account services right now. Please try again later.');
+        return;
+    }
+    const button = getElement('forgot-password');
+    if (button) button.disabled = true;
+    showAuthMessage('Sending reset link', 'Please wait while we send a password reset email.');
+    try {
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}${window.location.pathname}`
+        });
+        if (error) throw error;
+        showAuthMessage('Check your email', `If an account uses ${email}, a password reset link has been sent. Check your inbox and spam folder.`);
+    } catch (error) {
+        showAuthMessage('Could not send reset link', error.message);
+    } finally {
+        if (button) button.disabled = false;
+    }
+});
 
 function openSignupVerification(email) {
     pendingSignupEmail = email;
@@ -2746,6 +2793,9 @@ document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !getElement('signup-verification-modal')?.hidden) {
         closeSignupVerification();
     }
+    if (event.key === 'Escape' && !getElement('app-message-modal')?.hidden) {
+        closeAuthMessage();
+    }
 });
 
 addClick('toggle-auth-password', () => {
@@ -2762,27 +2812,43 @@ addClick('toggle-auth-password', () => {
 document.querySelectorAll('[data-provider]').forEach(button => {
     button.addEventListener('click', async () => {
         if (!supabaseClient) {
-            setText('auth-feedback', 'Add your Supabase URL and publishable key first.');
+            showAuthMessage('Sign-in unavailable', 'MyTasks cannot connect to account services right now. Please try again later.');
             return;
         }
-        setText('auth-feedback', `Connecting to ${button.dataset.provider}…`);
-        const { error } = await supabaseClient.auth.signInWithOAuth({
-            provider: button.dataset.provider.toLowerCase(),
-            options: { redirectTo: `${window.location.origin}${window.location.pathname}` }
-        });
-        if (error) setText('auth-feedback', error.message);
+        try {
+            const { error } = await supabaseClient.auth.signInWithOAuth({
+                provider: button.dataset.provider.toLowerCase(),
+                options: { redirectTo: `${window.location.origin}${window.location.pathname}` }
+            });
+            if (error) showAuthMessage(`Could not continue with ${button.dataset.provider}`, error.message);
+        } catch (error) {
+            showAuthMessage(`Could not continue with ${button.dataset.provider}`, error.message);
+        }
     });
 });
 
 addSubmit('auth-form', async event => {
     event.preventDefault();
-    if (!supabaseClient) {
-        setText('auth-feedback', 'Add your Supabase URL and publishable key first.');
+    const emailInput = getElement('auth-email');
+    const email = emailInput?.value.trim() || '';
+    const password = getElement('auth-password')?.value || '';
+    const signingUp = authMode === 'signup';
+    if (!email || !password || emailInput?.validity.typeMismatch) {
+        showAuthMessage('Check your sign-in details', !email
+            ? 'Enter your email address to continue.'
+            : !password
+                ? 'Enter your password to continue.'
+                : 'Enter a valid email address to continue.');
         return;
     }
-    const email = getElement('auth-email')?.value.trim();
-    const password = getElement('auth-password')?.value;
-    const signingUp = authMode === 'signup';
+    if (signingUp && password.length < 8) {
+        showAuthMessage('Choose a longer password', 'Use at least 8 characters for your new account password.');
+        return;
+    }
+    if (!supabaseClient) {
+        showAuthMessage('Sign-in unavailable', 'MyTasks cannot connect to account services right now. Please try again later.');
+        return;
+    }
     const submit = getElement('auth-submit');
     if (submit) submit.disabled = true;
     setText('auth-feedback', signingUp ? 'Creating your account…' : 'Signing in…');
@@ -2795,16 +2861,16 @@ addSubmit('auth-form', async event => {
                 result.error.code === 'email_not_confirmed' || /email not confirmed/i.test(result.error.message)
             );
             if (needsVerification) openSignupVerification(email);
-            setText('auth-feedback', needsVerification ? '' : result.error.message);
+            if (!needsVerification) showAuthMessage(signingUp ? 'Could not create account' : 'Could not sign in', `${result.error.message}${signingUp ? '' : ' Check your email and password, or use “Forgot password?” if you need to reset it.'}`);
         } else if (signingUp && !result.data.session) {
             if (result.data.user?.identities?.length === 0) {
-                setText('auth-feedback', 'An account with that email may already exist. Sign in or reset its password.');
+                showAuthMessage('Account may already exist', 'Try signing in with this email, or use Forgot password to get a reset link.');
             } else {
                 openSignupVerification(email);
             }
         }
     } catch (error) {
-        setText('auth-feedback', `Could not ${signingUp ? 'create your account' : 'sign in'}: ${error.message}`);
+        showAuthMessage(signingUp ? 'Could not create account' : 'Could not sign in', error.message);
     } finally {
         if (submit) submit.disabled = false;
     }
