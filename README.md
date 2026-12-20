@@ -39,12 +39,15 @@ More detailed provider setup is in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
 
 The repository is private, so Vercel is used to publish the app without making the source public. Vercel builds the static files and creates `supabase-config.js` from deployment environment variables. That browser config contains only the public Supabase URL and publishable key; never use a service-role key.
 
+- Live app: [https://mytasks-app-seven.vercel.app/](https://mytasks-app-seven.vercel.app/)
+- Source repository: [https://github.com/njabulopcd/mytasks-app](https://github.com/njabulopcd/mytasks-app) (private)
+
 1. Import `njabulopcd/mytasks-app` in Vercel and keep the project on the Hobby team owned by the same GitHub account that owns the repository.
 2. Add these Production environment variables in Vercel **Project Settings → Environment Variables**:
    - `MYTASKS_SUPABASE_URL`: the Supabase project URL.
    - `MYTASKS_SUPABASE_PUBLISHABLE_KEY`: the Supabase publishable key.
 3. Deploy the `main` branch. Later pushes to `main` deploy automatically.
-4. Copy the production URL from Vercel. In Supabase **Authentication → URL Configuration**, set it as the Site URL and add the exact production app URL to the redirect allow list.
+4. In Supabase **Authentication → URL Configuration**, set `https://mytasks-app-seven.vercel.app/` as the Site URL and add the exact production app URL to the redirect allow list.
 5. Set the Google and GitHub OAuth application homepage URLs to the production app URL. Keep the provider callback set to the Supabase Auth callback URL shown in Supabase's provider settings.
 
 Vercel stores environment variables outside the repository and encrypts them at rest. The build script writes the public Supabase settings only into the generated deployment output.

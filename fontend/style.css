@@ -3267,3 +3267,102 @@ body[data-theme="dark"] .form-group textarea::placeholder { color: #9b96a6; }
 .password-toggle[aria-pressed="true"] .eye-open { display: none; }
 .password-toggle[aria-pressed="true"] .eye-slash { display: block; }
 .password-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Task detail actions: make every action look and behave like a button. */
+.actions-section {
+    width: 100%;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.actions-section h3 { margin-bottom: 4px; }
+
+.action-button {
+    width: 100%;
+    min-height: 48px;
+    justify-content: flex-start;
+    padding: 11px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: .9rem;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+.action-button:not(.delete-action):not(#done-action) {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.action-button:not(.delete-action):not(#done-action):hover {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.action-button#done-action {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+}
+
+.action-button#done-action:hover {
+    border-color: var(--primary-hover);
+    background: var(--primary-hover);
+    color: #fff;
+}
+
+.action-button.delete-action {
+    border-color: var(--danger-border, var(--border));
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.action-button.delete-action:hover {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.action-button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.action-button:active { transform: translateY(1px); }
+
+body[data-theme="dark"] .action-button:not(.delete-action):not(#done-action) {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+}
+
+body[data-theme="dark"] .action-button:not(.delete-action):not(#done-action):hover {
+    border-color: #8d69b3;
+    background: #302b3a;
+    color: #d9bcff;
+}
+
+body[data-theme="dark"] .action-button#done-action {
+    border-color: #8560bb;
+    background: #7650aa;
+    color: #fff;
+}
+
+body[data-theme="dark"] .action-button#done-action:hover { background: #8961bd; }
+
+body[data-theme="dark"] .action-button.delete-action {
+    border-color: #64333e;
+    background: #38262d;
+    color: #ff9ba7;
+}
+
+body[data-theme="dark"] .action-button.delete-action:hover {
+    border-color: #a95363;
+    background: #482a34;
+    color: #ffb0ba;
+}
