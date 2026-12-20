@@ -207,7 +207,22 @@ async function activateSession(user) {
     try {
         await loadAccountData();
         renderSignedInUser(currentUser);
-        showScreen('tasks', { history: 'replace' });
+        const route = readAppRoute();
+        const canRestoreDetails = route.screen === 'details' &&
+            route.taskId !== null &&
+            tasks.some(task => String(task.id) === String(route.taskId));
+        if (canRestoreDetails) {
+            selectedTaskId = route.taskId;
+            renderTaskDetails(selectedTaskId);
+            showScreen('details', { history: 'replace' });
+        } else {
+            selectedTaskId = null;
+            const destination = getValidScreen(route.screen) &&
+                route.screen !== 'auth' && route.screen !== 'details'
+                ? route.screen
+                : 'tasks';
+            showScreen(destination, { history: 'replace' });
+        }
         document.body.classList.remove('auth-pending');
     } catch (error) {
         console.error('Could not load your account data:', error);
@@ -592,8 +607,12 @@ function showScreen(name, options = {}) {
 
         const state = {
             screen: name,
-            taskId: selectedTaskId
+            taskId: name === 'details' ? selectedTaskId : null
         };
+
+        const route = name === 'details' && selectedTaskId !== null
+            ? `#details/${encodeURIComponent(selectedTaskId)}`
+            : `#${name}`;
 
         try {
 
@@ -602,7 +621,7 @@ function showScreen(name, options = {}) {
                 history.replaceState(
                     state,
                     '',
-                    `#${name}`
+                    route
                 );
 
             } else {
@@ -610,7 +629,7 @@ function showScreen(name, options = {}) {
                 history.pushState(
                     state,
                     '',
-                    `#${name}`
+                    route
                 );
 
             }
@@ -631,19 +650,27 @@ function showScreen(name, options = {}) {
 }
 
 
+function readAppRoute() {
+    const parts = decodeURIComponent(location.hash.replace(/^#/, '')).split('/');
+    return {
+        screen: parts[0] || 'tasks',
+        taskId: parts[0] === 'details' && parts[1] ? parts[1] : null
+    };
+}
+
+
 /* Browser back and forward */
 
 window.addEventListener('popstate', event => {
 
-    let name = event.state?.screen ||
-        location.hash.replace('#', '') ||
-        'tasks';
+    const route = readAppRoute();
+    let name = event.state?.screen || route.screen;
 
     if (!getValidScreen(name)) {
         name = 'tasks';
     }
 
-    selectedTaskId = event.state?.taskId ?? null;
+    selectedTaskId = event.state?.taskId ?? route.taskId ?? null;
 
     if (name === 'details' && selectedTaskId !== null) {
         renderTaskDetails(selectedTaskId);
