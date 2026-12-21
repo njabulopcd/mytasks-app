@@ -3703,3 +3703,56 @@ body[data-theme="dark"] .delete-list-btn {
         padding-bottom: 140px !important;
     }
 }
+
+/* =========================================
+   FRONT SIGN OUT BUTTON (SCROLLS NORMALLY)
+========================================= */
+
+.tasks-footer {
+    margin-top: 28px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+}
+
+.tasks-signout-btn {
+    min-height: 42px;
+    padding: 10px 20px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--danger);
+    font-size: 0.88rem;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease;
+}
+
+.tasks-signout-btn:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+}
+
+body[data-theme="dark"] .tasks-signout-btn {
+    background: #292733;
+    border-color: #3d3948;
+    color: #ff9ba7;
+}
+
+body[data-theme="dark"] .tasks-signout-btn:hover {
+    background: #38262d;
+    border-color: #a95363;
+}
+
+@media (max-width: 899px) {
+    .tasks-footer {
+        margin-top: 22px;
+        margin-bottom: 16px;
+    }
+
+    .tasks-signout-btn {
+        width: 100%;
+        text-align: center;
+    }
+}
