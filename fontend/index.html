@@ -12,7 +12,7 @@
 <body class="auth-pending">
 <main class="app">
 
-    <!-- TASKS SCREEN -->
+        <!-- TASKS SCREEN -->
     <section id="tasks-screen" class="screen active">
         <header class="page-header">
             <h1 id="tasks-heading">All tasks</h1>
@@ -31,9 +31,22 @@
         </nav>
 
         <div id="task-list" class="task-list"></div>
+
+        <!-- Bottom-right list footer -->
+        <div class="list-footer">
+            <div class="list-footer-select-wrap">
+                <select id="list-footer-select" aria-label="Select a list"></select>
+            </div>
+            <button type="button" id="footer-new-list-btn" class="footer-list-btn primary-list-btn">
+                <span aria-hidden="true">+</span> New list
+            </button>
+            <button type="button" id="footer-delete-list-btn" class="footer-list-btn delete-list-btn">
+                <span aria-hidden="true">🗑</span> Delete
+            </button>
+        </div>
+
         <button class="add-task-button" id="open-add-task">+</button>
     </section>
-
     <!-- CREATE LIST SCREEN -->
     <section id="create-list-screen" class="screen">
         <button class="back-button" id="list-back" type="button" aria-label="Back to tasks">
@@ -1002,14 +1015,6 @@
 
     </nav>
 
-    <div class="list-menu-wrap">
-        <button type="button" id="list-menu-toggle" class="list-menu-toggle" aria-expanded="false" aria-controls="task-lists">
-            <span class="hamburger-icon" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="list-menu-caption">Lists</span>
-            <strong id="current-list-name">All tasks</strong>
-        </button>
-        <nav id="task-lists" class="task-lists" aria-label="Choose a task list" hidden></nav>
-    </div>
 
 </main>
 </body>
