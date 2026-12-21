@@ -417,7 +417,7 @@ function openEditListScreen(id) {
 
 async function deleteList(id) {
     const list = taskLists.find(item => item.id === id);
-    if (!list || !confirm(`Delete “${list.name}” and all its tasks? This cannot be undone.`)) return;
+    if (!list || !await showConfirmMessage('Delete list?', `Delete “${list.name}” and all its tasks? This cannot be undone.`)) return;
     try {
         const { error } = await supabaseClient.from('lists').delete().eq('id', id).select('id').single();
         if (error) throw error;
@@ -428,7 +428,7 @@ async function deleteList(id) {
         if (currentListId === id) currentListId = 'all';
         renderLists(); renderTasks(); renderStatistics(); renderShareSummary();
     } catch (error) {
-        alert(`Could not delete this list: ${error.message}`);
+        showAuthMessage('Could not delete list', error.message);
     }
 }
 
@@ -2471,7 +2471,7 @@ addClick('delete-action', async () => {
     if (!task) return;
 
 
-    if (!confirm(`Delete “${task.title}”?`)) {
+    if (!await showConfirmMessage('Delete task?', `Delete “${task.title}”? This cannot be undone.`)) {
         return;
     }
 
@@ -2482,7 +2482,7 @@ addClick('delete-action', async () => {
     );
 
 
-    try { await saveTasks(); } catch (error) { tasks = previousTasks; alert(`Could not delete task: ${error.message}`); return; }
+    try { await saveTasks(); } catch (error) { tasks = previousTasks; showAuthMessage('Could not delete task', error.message); return; }
 
 
     selectedTaskId = null;
@@ -2572,7 +2572,7 @@ document.querySelectorAll('[data-back]').forEach(button => {
 
 addClick('clear-history', async () => {
 
-    if (!confirm('Permanently delete all saved tasks?')) {
+    if (!await showConfirmMessage('Clear task history?', 'Permanently delete all saved tasks? Your lists will remain.')) {
         return;
     }
 
@@ -2582,7 +2582,7 @@ addClick('clear-history', async () => {
 
     selectedTaskId = null;
 
-    try { await saveTasks(); } catch (error) { tasks = previousTasks; alert(`Could not clear tasks: ${error.message}`); return; }
+    try { await saveTasks(); } catch (error) { tasks = previousTasks; showAuthMessage('Could not clear tasks', error.message); return; }
 
 
     renderTasks();
@@ -2602,7 +2602,7 @@ addClick('clear-history', async () => {
 
 addClick('delete-account', async () => {
     if (!currentUser || !supabaseClient) return;
-    if (!confirm('Delete every list and task in your account? This cannot be undone. Your sign-in account will remain active.')) return;
+    if (!await showConfirmMessage('Delete all lists and tasks?', 'This permanently deletes every list and task in your account. Your sign-in account will remain active.')) return;
     const button = getElement('delete-account');
     if (button) button.disabled = true;
     try {
@@ -2622,7 +2622,7 @@ addClick('delete-account', async () => {
         renderShareSummary();
         showScreen('tasks');
     } catch (error) {
-        alert(`Could not delete your lists and tasks: ${error.message}`);
+        showAuthMessage('Could not delete lists and tasks', error.message);
     } finally {
         if (button) button.disabled = false;
     }
@@ -2692,7 +2692,45 @@ function updateAuthMode() {
 
 addClick('auth-switch', () => { authMode = authMode === 'signin' ? 'signup' : 'signin'; updateAuthMode(); });
 
+let pendingConfirmResolve = null;
+
+function resetAppMessageActions() {
+    const okay = getElement('app-message-okay');
+    const actions = getElement('app-message-confirm-actions');
+    if (okay) okay.hidden = false;
+    if (actions) actions.hidden = true;
+}
+
+function finishConfirmMessage(confirmed) {
+    const modal = getElement('app-message-modal');
+    if (modal) modal.hidden = true;
+    resetAppMessageActions();
+    const resolve = pendingConfirmResolve;
+    pendingConfirmResolve = null;
+    resolve?.(confirmed);
+}
+
+function showConfirmMessage(title, message, confirmLabel = 'Delete') {
+    return new Promise(resolve => {
+        if (!getElement('app-message-modal')) {
+            resolve(false);
+            return;
+        }
+        if (pendingConfirmResolve) finishConfirmMessage(false);
+        pendingConfirmResolve = resolve;
+        setText('app-message-heading', title);
+        setText('app-message-copy', message);
+        setText('app-message-confirm', confirmLabel);
+        if (getElement('app-message-okay')) getElement('app-message-okay').hidden = true;
+        if (getElement('app-message-confirm-actions')) getElement('app-message-confirm-actions').hidden = false;
+        getElement('app-message-modal').hidden = false;
+        getElement('app-message-confirm')?.focus();
+    });
+}
+
 function showAuthMessage(title, message) {
+    if (pendingConfirmResolve) finishConfirmMessage(false);
+    resetAppMessageActions();
     setText('auth-feedback', '');
     setText('app-message-heading', title);
     setText('app-message-copy', message);
@@ -2714,12 +2752,18 @@ function explainAuthEmailError(error) {
 }
 
 function closeAuthMessage() {
+    if (pendingConfirmResolve) {
+        finishConfirmMessage(false);
+        return;
+    }
     const modal = getElement('app-message-modal');
     if (modal) modal.hidden = true;
 }
 
 addClick('app-message-close', closeAuthMessage);
 addClick('app-message-okay', closeAuthMessage);
+addClick('app-message-cancel', closeAuthMessage);
+addClick('app-message-confirm', () => finishConfirmMessage(true));
 
 addClick('forgot-password', async () => {
     const emailInput = getElement('auth-email');

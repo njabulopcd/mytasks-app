@@ -2790,6 +2790,11 @@ body[data-theme="dark"] .task-list-option.active, body[data-theme="dark"] .task-
 .verification-resend:hover { text-decoration: underline; }
 .verification-feedback { min-height: 20px; margin-top: 10px; color: var(--muted); font-size: .8rem; line-height: 1.4; }
 .app-message-dialog #app-message-okay { width: 100%; margin-top: 22px; }
+.app-message-confirm-actions { display: flex; gap: 12px; margin-top: 22px; }
+.app-message-confirm-actions[hidden] { display: none; }
+.app-message-confirm-actions button { flex: 1; min-height: 48px; margin: 0; }
+.app-message-confirm-actions .app-message-delete-confirm { background: var(--danger); border-color: var(--danger); color: #fff; }
+.app-message-confirm-actions .app-message-delete-confirm:hover { filter: brightness(.93); }
 body[data-theme="dark"] .verification-dialog { border-color: var(--border); background: var(--surface); }
 
 @media (max-width: 520px) {

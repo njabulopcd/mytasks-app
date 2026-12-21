@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MyTasks</title>
-    <link rel="stylesheet" href="style.css?v=20261220-auth5">
+    <link rel="stylesheet" href="style.css?v=20261221-delete-confirm1">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=20261220"></script>
-    <script src="script.js?v=20261220-auth5" defer></script>
+    <script src="script.js?v=20261221-delete-confirm1" defer></script>
 </head>
 <body class="auth-pending">
 <main class="app">
@@ -189,6 +189,10 @@
             <h2 id="app-message-heading">Message</h2>
             <p id="app-message-copy"></p>
             <button id="app-message-okay" class="save-button" type="button">Okay</button>
+            <div id="app-message-confirm-actions" class="app-message-confirm-actions" hidden>
+                <button id="app-message-cancel" class="cancel-button" type="button">Cancel</button>
+                <button id="app-message-confirm" class="save-button app-message-delete-confirm" type="button">Delete</button>
+            </div>
         </section>
     </div>
         <!-- SIGN OUT CONFIRMATION MODAL -->
