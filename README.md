@@ -41,6 +41,10 @@ The repository is private, so Vercel is used to publish the app without making t
 
 - Live app: [https://mytasks-app-seven.vercel.app/](https://mytasks-app-seven.vercel.app/)
 - Source repository: [https://github.com/njabulopcd/mytasks-app](https://github.com/njabulopcd/mytasks-app) (private)
+- Test Account: 
+  Email: testaccount@mytasks.com
+  Password: 12345678
+  
 
 1. Import `njabulopcd/mytasks-app` in Vercel and keep the project on the Hobby team owned by the same GitHub account that owns the repository.
 2. Add these Production environment variables in Vercel **Project Settings → Environment Variables**:
