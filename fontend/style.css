@@ -3446,3 +3446,157 @@ body[data-theme="dark"] .action-button.delete-action:hover {
     background: #482a34;
     color: #ffb0ba;
 }
+/* =========================================
+   OPTION 5 — BOTTOM-RIGHT LIST FOOTER
+========================================= */
+
+/* Hide old sidebar/hamburger list menus */
+.list-menu-wrap {
+    display: none !important;
+}
+
+/* Give tasks screen room at bottom so nothing is covered */
+.screen#tasks-screen {
+    padding-bottom: 200px;
+}
+
+/* Bottom-right list footer */
+.list-footer {
+    position: fixed;
+    right: 45px;
+    bottom: 115px;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 10px 28px rgba(28, 22, 48, 0.14);
+}
+
+.list-footer-select-wrap {
+    min-width: 160px;
+}
+
+#list-footer-select {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--control);
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+}
+
+#list-footer-select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(135, 57, 232, 0.16);
+}
+
+.footer-list-btn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 650;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.primary-list-btn {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+
+.primary-list-btn:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
+.delete-list-btn {
+    background: var(--danger-soft);
+    border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
+    color: var(--danger);
+}
+
+.delete-list-btn:hover {
+    border-color: var(--danger);
+}
+
+/* Dark mode */
+body[data-theme="dark"] .list-footer {
+    background: #22212a;
+    border-color: #3d3948;
+}
+
+body[data-theme="dark"] #list-footer-select {
+    background: #2a2833;
+    color: #f2f0f5;
+    border-color: #3d3948;
+}
+
+body[data-theme="dark"] .footer-list-btn {
+    background: #292733;
+    color: #f2f0f5;
+    border-color: #3d3948;
+}
+
+body[data-theme="dark"] .primary-list-btn {
+    background: #7650aa;
+    border-color: #8961bd;
+    color: #fff;
+}
+
+body[data-theme="dark"] .delete-list-btn {
+    background: #38262d;
+    color: #ff9ba7;
+    border-color: #64333e;
+}
+
+/* Mobile / tablet: sit above bottom nav and floating plus */
+@media (max-width: 899px) {
+    .list-footer {
+        left: var(--page-gutter);
+        right: var(--page-gutter);
+        bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+        padding: 8px;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .list-footer-select-wrap {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .footer-list-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 8px 10px;
+    }
+
+    .screen#tasks-screen {
+        padding-bottom: 260px;
+    }
+}
+
+/* Desktop positioning above the floating + button */
+@media (min-width: 900px) {
+    .list-footer {
+        right: 45px;
+        bottom: 115px;
+    }
+}
