@@ -2934,6 +2934,13 @@ function initialiseApp() {
    FOOTER LIST CONTROLS 
 ========================================= */
 
+/* Front Sign Out button (duplicate action) */
+addClick('sign-out-front', async () => {
+    if (!supabaseClient) return;
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) alert(`Could not sign out: ${error.message}`);
+});
+
 document.getElementById('list-footer-select')?.addEventListener('change', (event) => {
     currentListId = event.target.value || 'all';
     renderLists();
