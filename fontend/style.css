@@ -3600,3 +3600,106 @@ body[data-theme="dark"] .delete-list-btn {
         bottom: 115px;
     }
 }
+
+/* =========================================
+   TOP LIST BAR NEXT TO PROFILE (NO FLOAT)
+========================================= */
+
+/* Profile button stays in top-right of header, not fixed/absolute over content */
+#tasks-screen .profile-entry {
+    position: static;
+}
+
+/* Header top layout: title on left, list controls + profile on right */
+.tasks-header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.tasks-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-left: auto;
+}
+
+/* Make the list footer sit inline at the top and scroll with page */
+.list-footer {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: none;
+    z-index: auto;
+    flex-wrap: nowrap;
+}
+
+.list-footer-select-wrap {
+    min-width: 130px;
+}
+
+#list-footer-select {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+}
+
+.footer-list-btn {
+    min-height: 36px;
+    padding: 6px 11px;
+    font-size: 0.8rem;
+}
+
+/* Reduce excessive bottom padding since controls are no longer fixed at the bottom */
+.screen#tasks-screen {
+    padding-bottom: 110px !important;
+}
+
+/* Mobile / tablet responsiveness */
+@media (max-width: 899px) {
+    .tasks-header-top {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .tasks-header-actions {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .list-footer {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+
+    .list-footer-select-wrap {
+        flex: 1 1 120px;
+        min-width: 0;
+    }
+
+    .footer-list-btn {
+        flex: 0 0 auto;
+    }
+
+    .screen#tasks-screen {
+        padding-bottom: 140px !important;
+    }
+}
