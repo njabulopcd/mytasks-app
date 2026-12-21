@@ -2764,8 +2764,8 @@ addClick('verification-close', closeSignupVerification);
 addSubmit('verification-form', async event => {
     event.preventDefault();
     const token = getElement('verification-code')?.value.trim() || '';
-    if (!pendingSignupEmail || !supabaseClient || !/^\d{8}$/.test(token)) {
-        setText('verification-feedback', 'Enter the 8-digit code from your email.');
+    if (!pendingSignupEmail || !supabaseClient || !/^\d{6}$/.test(token)) {
+        setText('verification-feedback', 'Enter the 6-digit code from your email.');
         return;
     }
     const submit = getElement('verification-submit');
