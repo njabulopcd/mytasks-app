@@ -2957,6 +2957,7 @@ addClick('footer-delete-list-btn', () => {
     void deleteList(currentListId);
 });
 
+
 /* Start application */
 
 initialiseApp();
