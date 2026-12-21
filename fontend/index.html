@@ -12,15 +12,32 @@
 <body class="auth-pending">
 <main class="app">
 
-            <!-- TASKS SCREEN -->
+               <!-- TASKS SCREEN -->
     <section id="tasks-screen" class="screen active">
         <header class="page-header">
-            <h1 id="tasks-heading">All tasks</h1>
-            <p id="today-date"></p>
-            <button type="button" class="profile-entry" id="profile-entry" aria-label="Open profile">
-                <span class="profile-entry-avatar" aria-hidden="true">U</span>
-                <span>Profile</span>
-            </button>
+            <div class="tasks-header-top">
+                <div>
+                    <h1 id="tasks-heading">All tasks</h1>
+                    <p id="today-date"></p>
+                </div>
+                <div class="tasks-header-actions">
+                    <div class="list-footer">
+                        <div class="list-footer-select-wrap">
+                            <select id="list-footer-select" aria-label="Select a list"></select>
+                        </div>
+                        <button type="button" id="footer-new-list-btn" class="footer-list-btn primary-list-btn">
+                            <span aria-hidden="true">+</span> New list
+                        </button>
+                        <button type="button" id="footer-delete-list-btn" class="footer-list-btn delete-list-btn">
+                            <span aria-hidden="true">🗑</span> Delete
+                        </button>
+                    </div>
+                    <button type="button" class="profile-entry" id="profile-entry" aria-label="Open profile">
+                        <span class="profile-entry-avatar" aria-hidden="true">U</span>
+                        <span>Profile</span>
+                    </button>
+                </div>
+            </div>
         </header>
 
         <nav class="filters" aria-label="Filter tasks by status">
@@ -32,21 +49,9 @@
 
         <div id="task-list" class="task-list"></div>
 
-        <!-- Bottom-right list footer -->
-        <div class="list-footer">
-            <div class="list-footer-select-wrap">
-                <select id="list-footer-select" aria-label="Select a list"></select>
-            </div>
-            <button type="button" id="footer-new-list-btn" class="footer-list-btn primary-list-btn">
-                <span aria-hidden="true">+</span> New list
-            </button>
-            <button type="button" id="footer-delete-list-btn" class="footer-list-btn delete-list-btn">
-                <span aria-hidden="true">🗑</span> Delete
-            </button>
-        </div>
-
         <button class="add-task-button" id="open-add-task">+</button>
-    </section>    <!-- CREATE LIST SCREEN -->
+    </section>
+                <!-- CREATE LIST SCREEN -->
     <section id="create-list-screen" class="screen">
         <button class="back-button" id="list-back" type="button" aria-label="Back to tasks">
             <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
