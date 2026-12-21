@@ -3756,3 +3756,49 @@ body[data-theme="dark"] .tasks-signout-btn:hover {
         text-align: center;
     }
 }
+
+/* =========================================
+   SIDEBAR / NAV SIGN OUT BUTTON (OPTION 2)
+========================================= */
+
+.signout-nav-item {
+    color: var(--danger, #ff8292) !important;
+}
+
+.signout-nav-item:hover {
+    background: var(--danger-soft, #3a252d) !important;
+    color: var(--danger, #ff8292) !important;
+}
+
+.signout-nav-item svg {
+    stroke: currentColor;
+}
+
+/* Mobile / Tablet bottom nav: 5 items */
+@media (max-width: 899px) {
+    .bottom-nav .nav-item {
+        width: 20%;
+    }
+    .bottom-nav .signout-nav-item span {
+        font-size: 11px;
+    }
+}
+
+/* Desktop left sidebar: push Sign Out to bottom */
+@media (min-width: 900px) {
+    .bottom-nav {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .signout-nav-item {
+        margin-top: auto;
+        border-top: 1px solid var(--border, #3d3948);
+        padding-top: 16px;
+    }
+}
+
+/* Hide any leftover white box */
+.tasks-footer {
+    display: none !important;
+}
