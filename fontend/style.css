@@ -3802,3 +3802,47 @@ body[data-theme="dark"] .tasks-signout-btn:hover {
 .tasks-footer {
     display: none !important;
 }
+
+/* Responsive list navigation: desktop sidebar, tablet and phone drawer. */
+@media (min-width: 1100px) {
+    #tasks-screen { padding-left: 285px; padding-right: clamp(30px, 5vw, 64px); padding-bottom: 120px; }
+    #tasks-screen .page-header { margin-top: 28px; }
+    .tasks-header-title { min-width: 0; }
+    .list-menu-wrap { position: fixed; z-index: 120; top: 138px; left: 260px; width: 232px; }
+    .list-menu-toggle { display: none !important; }
+    .task-lists, .task-lists[hidden] { position: static; display: flex; flex-direction: column; gap: 5px; width: 100%; max-height: calc(100vh - 180px); padding: 12px; overflow-y: auto; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: 0 8px 24px rgba(35,30,50,.06); }
+    .task-list-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 3px; }
+    .task-list-option { min-height: 42px; padding: 10px 11px; }
+    .task-list-option-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .task-list-actions { display: flex; gap: 2px; }
+    .task-list-actions .list-action { padding: 7px; font-size: .7rem; }
+    .create-list-menu-action { margin-top: 8px; justify-content: flex-start; color: var(--primary); border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; padding-top: 14px; }
+}
+
+@media (max-width: 1099px) {
+    .list-menu-wrap { position: fixed; inset: 0 auto auto 0; z-index: 120; width: auto; margin: 0; }
+    .list-menu-toggle { position: fixed; z-index: 122; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); width: 46px; height: 46px; min-height: 46px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 3px 14px rgba(25,22,40,.12); }
+    .list-menu-toggle strong, .list-menu-toggle .list-menu-caption { display: none; }
+    .hamburger-icon { position: relative; display: block; width: 21px; height: 16px; }
+    .hamburger-icon i { position: absolute; left: 0; width: 21px; height: 2px; border-radius: 2px; background: currentColor; transition: top .22s ease, transform .22s ease, opacity .16s ease; }
+    .hamburger-icon i:nth-child(1) { top: 1px; }
+    .hamburger-icon i:nth-child(2) { top: 7px; }
+    .hamburger-icon i:nth-child(3) { top: 13px; }
+    .list-menu-toggle[aria-expanded="true"] .hamburger-icon i:nth-child(1) { top: 7px; transform: rotate(45deg); }
+    .list-menu-toggle[aria-expanded="true"] .hamburger-icon i:nth-child(2) { opacity: 0; }
+    .list-menu-toggle[aria-expanded="true"] .hamburger-icon i:nth-child(3) { top: 7px; transform: rotate(-45deg); }
+    .task-lists, .task-lists[hidden] { position: fixed; z-index: 121; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-height: none; display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: max(78px,calc(env(safe-area-inset-top) + 72px)) 22px max(26px,env(safe-area-inset-bottom)); overflow-y: auto; border: 0; border-radius: 0; background: var(--background); box-shadow: none; transform: translateX(-100%); transition: transform .28s cubic-bezier(.22,.7,.25,1); }
+    .task-lists.open { transform: translateX(0); }
+    .task-lists[hidden] { display: flex; visibility: hidden; pointer-events: none; }
+    .task-list-option { min-height: 52px; padding: 14px; font-size: 1rem; }
+    .task-list-actions { display: flex; align-items: center; gap: 4px; }
+    .task-list-actions .list-action { min-height: 40px; padding: 9px; }
+    .create-list-menu-action { margin-top: auto; min-height: 54px; justify-content: flex-start; color: var(--primary); border-top: 1px solid var(--border); border-radius: 0; padding: 16px 12px; }
+    .tasks-header-title { padding-left: 52px; }
+}
+
+@media (max-width: 420px) {
+    .tasks-header-title { padding-left: 44px; }
+    .list-menu-toggle { width: 42px; height: 42px; min-height: 42px; }
+    .task-lists, .task-lists[hidden] { padding-left: 17px; padding-right: 17px; }
+}

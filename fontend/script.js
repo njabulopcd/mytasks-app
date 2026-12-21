@@ -270,26 +270,11 @@ function initializeCloudAuth() {
 }
 
 function renderLists() {
-           const footerSelect = getElement('list-footer-select');
-    if (footerSelect) {
-        footerSelect.innerHTML = '';
-        const allOpt = document.createElement('option');
-        allOpt.value = 'all';
-        allOpt.textContent = 'All tasks';
-        footerSelect.appendChild(allOpt);
-        taskLists.forEach(list => {
-            const opt = document.createElement('option');
-            opt.value = list.id;
-            opt.textContent = list.name;
-            footerSelect.appendChild(opt);
-        });
-        footerSelect.value = currentListId || 'all';
-    }
     const nav = getElement('task-lists');
     const select = getElement('task-list-select');
     const currentName = getElement('current-list-name');
     const menuToggle = getElement('list-menu-toggle');
-    const desktopMenu = window.matchMedia('(min-width: 900px)').matches;
+    const desktopMenu = window.matchMedia('(min-width: 1100px)').matches;
     if (menuToggle) menuToggle.hidden = desktopMenu;
     if (nav) nav.hidden = desktopMenu ? false : true;
     const activeList = taskLists.find(list => list.id === currentListId);
@@ -316,7 +301,7 @@ function renderLists() {
             selectButton.append(label, count);
             selectButton.addEventListener('click', () => {
                 currentListId = id;
-                if (!window.matchMedia('(min-width: 900px)').matches) {
+                if (!window.matchMedia('(min-width: 1100px)').matches) {
                     closeListMenu();
                 }
                 renderLists(); renderTasks();
@@ -378,7 +363,7 @@ function closeListMenu() {
 }
 
 document.addEventListener('click', event => {
-    if (window.matchMedia('(min-width: 900px)').matches) return;
+    if (window.matchMedia('(min-width: 1100px)').matches) return;
     const wrap = document.querySelector('.list-menu-wrap');
     if (wrap && !wrap.contains(event.target)) {
         closeListMenu();
@@ -395,7 +380,7 @@ function openCreateListScreen() {
     editingListId = null;
     getElement('list-form')?.reset();
     const menu = getElement('task-lists');
-    if (menu && !window.matchMedia('(min-width: 900px)').matches) closeListMenu();
+    if (menu && !window.matchMedia('(min-width: 1100px)').matches) closeListMenu();
     setText('list-form-heading', 'Create a new list');
     setText('list-form-submit', 'Create list');
     showScreen('create-list');
@@ -410,7 +395,7 @@ function openEditListScreen(id) {
     setText('list-form-heading', 'Rename list');
     setText('list-form-submit', 'Save changes');
     const menu = getElement('task-lists');
-    if (menu && !window.matchMedia('(min-width: 900px)').matches) closeListMenu();
+    if (menu && !window.matchMedia('(min-width: 1100px)').matches) closeListMenu();
     showScreen('create-list');
     getElement('list-name')?.focus();
 }
@@ -2922,27 +2907,6 @@ function initialiseApp() {
     initializeCloudAuth();
 
 }
-/* =========================================
-   FOOTER LIST CONTROLS
-========================================= */
-
-document.getElementById('list-footer-select')?.addEventListener('change', (event) => {
-    currentListId = event.target.value || 'all';
-    renderLists();
-    renderTasks();
-});
-
-addClick('footer-new-list-btn', openCreateListScreen);
-
-addClick('footer-delete-list-btn', () => {
-    if (currentListId === 'all') {
-        alert('Please select a specific list first to delete it.');
-        return;
-    }
-    void deleteList(currentListId);
-});
-
-
 /* =========================================
    SIGN OUT CONFIRMATION MODAL
 ========================================= */
