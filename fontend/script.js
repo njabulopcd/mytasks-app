@@ -270,7 +270,7 @@ function initializeCloudAuth() {
 }
 
 function renderLists() {
-       const footerSelect = getElement('list-footer-select');
+           const footerSelect = getElement('list-footer-select');
     if (footerSelect) {
         footerSelect.innerHTML = '';
         const allOpt = document.createElement('option');
@@ -2931,7 +2931,7 @@ function initialiseApp() {
 
 }
 /* =========================================
-   FOOTER LIST CONTROLS (OPTION 5)
+   FOOTER LIST CONTROLS 
 ========================================= */
 
 document.getElementById('list-footer-select')?.addEventListener('change', (event) => {
