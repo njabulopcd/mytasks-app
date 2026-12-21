@@ -191,6 +191,20 @@
             <button id="app-message-okay" class="save-button" type="button">Okay</button>
         </section>
     </div>
+        <!-- SIGN OUT CONFIRMATION MODAL -->
+    <div id="signout-confirm-modal" class="verification-backdrop" hidden>
+        <section class="verification-dialog" role="dialog" aria-modal="true" aria-labelledby="signout-confirm-heading" aria-describedby="signout-confirm-copy">
+            <button id="signout-confirm-close" class="verification-close" type="button" aria-label="Close sign out confirmation">×</button>
+            <div class="verification-mark" aria-hidden="true">⏻</div>
+            <p class="auth-eyebrow">MYTASKS</p>
+            <h2 id="signout-confirm-heading">Sign out?</h2>
+            <p id="signout-confirm-copy">Are you sure you want to sign out of your account?</p>
+            <div style="display:flex; gap:12px; margin-top:24px;">
+                <button id="signout-confirm-cancel" type="button" class="cancel-button" style="flex:1; border:1px solid var(--border); border-radius:12px; min-height:48px; font-weight:650;">Cancel</button>
+                <button id="signout-confirm-yes" type="button" class="save-button" style="flex:1; margin:0;">Sign Out</button>
+            </div>
+        </section>
+    </div>
 
     <!-- TASK DETAILS SCREEN -->
     <section id="details-screen" class="screen">
