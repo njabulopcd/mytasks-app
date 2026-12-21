@@ -2677,14 +2677,6 @@ addSubmit('password-reset-form', async event => {
 });
 
 
-/* Sign out */
-
-addClick('sign-out', async () => {
-    if (!supabaseClient) return;
-    const { error } = await supabaseClient.auth.signOut();
-    if (error) alert(`Could not sign out: ${error.message}`);
-});
-
 function updateAuthMode() {
     const signingIn = authMode === 'signin';
     setText('auth-heading', signingIn ? 'Welcome back' : 'Create your account');
@@ -2931,15 +2923,8 @@ function initialiseApp() {
 
 }
 /* =========================================
-   FOOTER LIST CONTROLS 
+   FOOTER LIST CONTROLS
 ========================================= */
-
-/* Front Sign Out button (duplicate action) */
-addClick('sign-out-front', async () => {
-    if (!supabaseClient) return;
-    const { error } = await supabaseClient.auth.signOut();
-    if (error) alert(`Could not sign out: ${error.message}`);
-});
 
 document.getElementById('list-footer-select')?.addEventListener('change', (event) => {
     currentListId = event.target.value || 'all';
@@ -2955,6 +2940,49 @@ addClick('footer-delete-list-btn', () => {
         return;
     }
     void deleteList(currentListId);
+});
+
+
+/* =========================================
+   SIGN OUT CONFIRMATION MODAL
+========================================= */
+
+function openSignoutConfirm() {
+    const modal = getElement('signout-confirm-modal');
+    if (modal) modal.hidden = false;
+    getElement('signout-confirm-yes')?.focus();
+}
+
+function closeSignoutConfirm() {
+    const modal = getElement('signout-confirm-modal');
+    if (modal) modal.hidden = true;
+}
+
+async function performSignOut() {
+    if (!supabaseClient) return;
+    closeSignoutConfirm();
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) alert(`Could not sign out: ${error.message}`);
+}
+
+addClick('signout-confirm-close', closeSignoutConfirm);
+addClick('signout-confirm-cancel', closeSignoutConfirm);
+addClick('signout-confirm-yes', performSignOut);
+
+/* Both Sign Out buttons open the confirmation modal */
+addClick('sign-out', () => {
+    openSignoutConfirm();
+});
+
+addClick('sign-out-front', () => {
+    openSignoutConfirm();
+});
+
+/* Close modal on Escape */
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !getElement('signout-confirm-modal')?.hidden) {
+        closeSignoutConfirm();
+    }
 });
 
 
