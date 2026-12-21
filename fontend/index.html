@@ -149,12 +149,12 @@
             <div class="verification-mark" aria-hidden="true">✉</div>
             <p class="auth-eyebrow">EMAIL VERIFICATION</p>
             <h2 id="verification-heading">Check your email</h2>
-            <p id="verification-instructions">Enter the 6-digit confirmation code we sent to</p>
+            <p id="verification-instructions">Enter the 8-digit confirmation code we sent to</p>
             <strong id="verification-email" class="verification-email"></strong>
             <p class="verification-hint">The confirmation code comes from Supabase, which manages MyTasks accounts. Vercel hosts the website but does not send this code. Check your inbox and spam folder. If your email has a confirmation link instead, open that link to finish signing up.</p>
             <form id="verification-form">
                 <label for="verification-code">Confirmation code</label>
-                <input id="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+                <input id="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" placeholder="00000000" required>
                 <button class="save-button" type="submit" id="verification-submit">Verify email</button>
             </form>
             <button id="verification-resend" class="verification-resend" type="button">Resend code</button>

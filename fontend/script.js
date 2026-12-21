@@ -2694,6 +2694,18 @@ function showAuthMessage(title, message) {
     getElement('app-message-okay')?.focus();
 }
 
+function explainAuthEmailError(error) {
+    const code = String(error?.code || '').toLowerCase();
+    const message = String(error?.message || 'Please try again later.');
+    if (code === 'email_address_not_authorized' || /email address.*not authorized/i.test(message)) {
+        return 'Supabase is blocking this address because the project is using its limited test email service. Public sign-ups need custom SMTP configured in Supabase under Authentication → SMTP Settings. No code was sent.';
+    }
+    if (code === 'over_email_send_rate_limit' || /rate limit/i.test(message)) {
+        return 'Supabase has temporarily limited email delivery. Please wait before requesting another code. For reliable public sign-ups, the project needs a custom SMTP provider configured in Supabase.';
+    }
+    return message;
+}
+
 function closeAuthMessage() {
     const modal = getElement('app-message-modal');
     if (modal) modal.hidden = true;
@@ -2752,8 +2764,8 @@ addClick('verification-close', closeSignupVerification);
 addSubmit('verification-form', async event => {
     event.preventDefault();
     const token = getElement('verification-code')?.value.trim() || '';
-    if (!pendingSignupEmail || !supabaseClient || !/^\d{6}$/.test(token)) {
-        setText('verification-feedback', 'Enter the 6-digit code from your email.');
+    if (!pendingSignupEmail || !supabaseClient || !/^\d{8}$/.test(token)) {
+        setText('verification-feedback', 'Enter the 8-digit code from your email.');
         return;
     }
     const submit = getElement('verification-submit');
@@ -2786,7 +2798,7 @@ addClick('verification-resend', async () => {
         if (error) throw error;
         setText('verification-feedback', 'A new code is on its way. Check your inbox and spam folder.');
     } catch (error) {
-        setText('verification-feedback', `Could not resend the code: ${error.message}`);
+        setText('verification-feedback', `Could not resend the code: ${explainAuthEmailError(error)}`);
     } finally {
         if (resend) resend.disabled = false;
     }
@@ -2864,7 +2876,7 @@ addSubmit('auth-form', async event => {
                 result.error.code === 'email_not_confirmed' || /email not confirmed/i.test(result.error.message)
             );
             if (needsVerification) openSignupVerification(email);
-            if (!needsVerification) showAuthMessage(signingUp ? 'Could not create account' : 'Could not sign in', `${result.error.message}${signingUp ? '' : ' Check your email and password, or use “Forgot password?” if you need to reset it.'}`);
+            if (!needsVerification) showAuthMessage(signingUp ? 'Could not create account' : 'Could not sign in', `${signingUp ? explainAuthEmailError(result.error) : result.error.message}${signingUp ? '' : ' Check your email and password, or use “Forgot password?” if you need to reset it.'}`);
         } else if (signingUp && !result.data.session) {
             if (result.data.user?.identities?.length === 0) {
                 showAuthMessage('Account may already exist', 'Try signing in with this email, or use Forgot password to get a reset link.');
@@ -2873,7 +2885,7 @@ addSubmit('auth-form', async event => {
             }
         }
     } catch (error) {
-        showAuthMessage(signingUp ? 'Could not create account' : 'Could not sign in', error.message);
+        showAuthMessage(signingUp ? 'Could not create account' : 'Could not sign in', signingUp ? explainAuthEmailError(error) : error.message);
     } finally {
         if (submit) submit.disabled = false;
     }
